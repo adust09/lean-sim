@@ -536,7 +536,7 @@
       ctx.save();
       ctx.globalAlpha = this.upsilonOverlay * 0.92;
       draw.roundedRect(ctx, x - 6, y - 4, w + 12, h + 10, 10);
-      ctx.fillStyle = "#0b0f17";
+      ctx.fillStyle = "#f7f8fb";
       ctx.fill();
       ctx.restore();
 
@@ -563,7 +563,7 @@
         const active = i === this.interval;
         ctx.save();
         draw.roundedRect(ctx, x + 3, top + 12, segWidth - 6, 26, 6);
-        ctx.fillStyle = active ? "#16263d" : "#121a27";
+        ctx.fillStyle = active ? "#e6efff" : "#ffffff";
         ctx.fill();
         ctx.lineWidth = active ? 2 : 1;
         ctx.strokeStyle = active ? colors.accent : colors.grid;
@@ -693,7 +693,7 @@
         const color = state === "accepted" ? colors.nodeHasMessage : state === "pending" ? colors.iwant : null;
         ctx.save();
         draw.roundedRect(ctx, cx, cy, cell, cell, 3);
-        ctx.fillStyle = color ? color + "55" : online ? "#15202f" : "#2a1822";
+        ctx.fillStyle = color ? color + "55" : online ? "#f3f5f9" : "#fecaca";
         ctx.fill();
         ctx.strokeStyle = color || (online ? colors.grid : "#4a3340");
         ctx.lineWidth = 1;
@@ -732,7 +732,7 @@
         const on = i === phase;
         ctx.save();
         draw.roundedRect(ctx, cx, cy, chipWidth, 20, 5);
-        ctx.fillStyle = on ? "#16263d" : "#121a27";
+        ctx.fillStyle = on ? "#e6efff" : "#ffffff";
         ctx.fill();
         ctx.lineWidth = on ? 2 : 1;
         ctx.strokeStyle = done ? colors.nodeHasMessage : on ? colors.nodeActive : colors.grid;
@@ -798,7 +798,7 @@
       draw.label(ctx, "先頭枝の今スロット得票 (fork_choice.py)", x, y - 12, colors.textDim, "11px ui-monospace, monospace", "left");
       ctx.save();
       draw.roundedRect(ctx, x, y, barWidth, 16, 4);
-      ctx.fillStyle = "#10161f";
+      ctx.fillStyle = "#f7f8fb";
       ctx.fill();
       ctx.restore();
       const reached = 3 * this.votesAccrued >= 2 * this.validatorCount;
@@ -859,7 +859,7 @@
       // Fork phenomena as live parameters/toggles (no preset scenarios).
       const forkGroup = ui.group("フォーク・パラメータ (fork_choice.py)");
       const forkNote = document.createElement("div");
-      forkNote.style.cssText = "color:#8da2bd;font-size:11px;line-height:1.5;padding:2px 0 6px;";
+      forkNote.style.cssText = "color:#5c6a80;font-size:11px;line-height:1.5;padding:2px 0 6px;";
       forkNote.textContent = "トグルと参加率の組合せで各現象を再現: 参加率<67%=確定停止 / 二重提案=一時的フォーク / 分断=ネットワーク分断 / 秘匿=深いリオルグ(OFFで後出し公開)。";
       forkGroup.appendChild(forkNote);
       forkGroup.appendChild(ui.toggle("二重提案 (equivocation)", this.equivocateOn, (v) => {

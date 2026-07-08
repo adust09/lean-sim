@@ -10,29 +10,29 @@
 const P2P = (window.P2P = window.P2P || { scenes: {} });
 
 /* ------------------------------------------------------------------ */
-/* Color palette (dark theme tuned for network graphs).               */
+/* Color palette (light theme tuned for network graphs on white).      */
 /* ------------------------------------------------------------------ */
 P2P.colors = {
-  background: "#0c1018",
-  panel: "#141b27",
-  grid: "#1c2636",
-  node: "#3a4a63",
+  background: "#ffffff",
+  panel: "#f3f5f9",
+  grid: "#e4e8ee",
+  node: "#4b5b74",
   nodeStroke: "#5a7299",
-  nodeHasMessage: "#36d399",
-  nodeSource: "#fbbf24",
-  nodeTarget: "#f87171",
-  nodeActive: "#60a5fa",
-  nodeDead: "#3a2530",
-  meshEdge: "#36d39955",
-  peerEdge: "#2a3852",
-  data: "#36d399",
-  ihave: "#a78bfa",
-  iwant: "#f59e0b",
-  graft: "#22d3ee",
-  prune: "#fb7185",
-  text: "#e6edf6",
-  textDim: "#8da2bd",
-  accent: "#60a5fa",
+  nodeHasMessage: "#059669",
+  nodeSource: "#d97706",
+  nodeTarget: "#dc2626",
+  nodeActive: "#2563eb",
+  nodeDead: "#cbd5e1",
+  meshEdge: "#05966955",
+  peerEdge: "#94a3b8",
+  data: "#059669",
+  ihave: "#7c3aed",
+  iwant: "#d97706",
+  graft: "#0891b2",
+  prune: "#dc2626",
+  text: "#1a2030",
+  textDim: "#5c6a80",
+  accent: "#2563eb",
 };
 
 /* ------------------------------------------------------------------ */

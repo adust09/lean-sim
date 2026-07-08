@@ -37,7 +37,6 @@
   const scene = {
     id: "layers",
     title: "レイヤー分離",
-    sectionRef: "5.1",
     descriptionHTML: `
       <p><b>混同しやすい4つの「つながり」は別レイヤー。</b> 上から論理→物理へ積んで分離する。</p>
       <ul>
@@ -316,7 +315,7 @@
       // The selected subnet's committee tile, then the identity arrows.
       if (subnetId >= 0) {
         draw.roundedRect(ctx, cx, cy, 132, b.h - 34, 8);
-        ctx.fillStyle = "#16202f";
+        ctx.fillStyle = "#f3f5f9";
         ctx.fill();
         ctx.strokeStyle = topic.color;
         ctx.lineWidth = 1.6;
@@ -370,7 +369,7 @@
         const selected = topic.key === this.selectedTopicKey;
         topic._chip = { x, y, w, h: 22 };
         draw.roundedRect(ctx, x, y, w, 22, 6);
-        ctx.fillStyle = selected ? topic.color : "#16202f";
+        ctx.fillStyle = selected ? topic.color : "#f3f5f9";
         ctx.globalAlpha = selected ? 0.85 : 1;
         ctx.fill();
         ctx.globalAlpha = 1;

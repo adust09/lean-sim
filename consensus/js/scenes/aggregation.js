@@ -30,14 +30,14 @@
   const MERGE_ANIMATION_DURATION = 0.8;
   const MULTI_MERGE_DURATION = 0.9;
 
-  const C_PRESENT = "#36d399";
-  const C_ABSENT = "#3a2530";
-  const C_AGGREGATE_BOX = "#1e3a2a";
-  const C_AGGREGATE_BORDER = "#36d399";
-  const C_BIT_ONE = "#36d399";
-  const C_BIT_ZERO = "#3a4a63";
-  const C_MMA_BORDER = "#22d3ee";
-  const C_MMA_BOX = "#15323a";
+  const C_PRESENT = "#059669";
+  const C_ABSENT = "#cbd5e1";
+  const C_AGGREGATE_BOX = "#d1fae5";
+  const C_AGGREGATE_BORDER = "#059669";
+  const C_BIT_ONE = "#059669";
+  const C_BIT_ZERO = "#94a3b8";
+  const C_MMA_BORDER = "#0891b2";
+  const C_MMA_BOX = "#cffafe";
 
   /* Distinct single-message aggregates (each over its own AttestationData /
    * message). Participants may overlap across messages — they are different
@@ -52,7 +52,6 @@
   const scene = {
     id: "aggregation",
     title: "署名集約と統合",
-    sectionRef: "containers/aggregation.py",
     descriptionHTML: `
       <p><b>Part 1 — 単一メッセージ集約 (SingleMessageAggregate):</b></p>
       <p>同じ AttestationData(メッセージ)に投票したバリデータの XMSS 署名

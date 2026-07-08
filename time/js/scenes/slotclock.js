@@ -43,7 +43,6 @@
   const scene = {
     id: "slotclock",
     title: "スロットクロック",
-    sectionRef: "config.py · clock.py",
     descriptionHTML: `
       <p><b>スロットクロック</b>はジェネシス時刻 t<sub>g</sub> と現在時刻 t から
       スロット番号とインターバル番号を導出する純粋な計算式です。</p>
@@ -58,8 +57,7 @@
       ジェネシス状態は定義上 justified + finalized とみなされます。</p>
       <p><b>ブロック提案はインターバル駆動ではありません</b>。提案者は各スロット先頭で
       準備でき次第ブロックをブロードキャストします。インターバルはフォークチョイス
-      処理の実行点で、<code>timeline.py</code> の <code>tick_interval</code> が
-      各点で次を行います:</p>
+      処理の実行点で、<code>tick_interval</code> が各点で次を行います:</p>
       <ul>
         <li><b>Interval 0</b> — 投票受理：提案が着弾したら保留中の票を取り込む
           (<code>accept_new_attestations</code>, has_proposal 時)</li>

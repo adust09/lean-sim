@@ -243,7 +243,7 @@
         ctx.save();
         ctx.globalAlpha = hidden ? 0.65 : orphaned ? 0.5 : 1;
         draw.roundedRect(ctx, x - 29, y - 16, 58, 32, 6);
-        ctx.fillStyle = hidden ? "#1b1830" : "#15202f";
+        ctx.fillStyle = hidden ? "#f0edfa" : "#f3f5f9";
         ctx.fill();
         ctx.lineWidth = block === this.headBlock ? 2.4 : 1.6;
         ctx.strokeStyle = stroke;
