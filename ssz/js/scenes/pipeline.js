@@ -1,11 +1,10 @@
 /*
  * pipeline.js — Unified SSZ pipeline (ssz/) on one screen, with selectable
- * containers (PDF teaching examples + real leanSpec types; see sszmodel.js).
+ * leanSpec containers (see sszmodel.js).
  *
  * The chosen container flows top→bottom through every stage:
  *   ① 構造        — the container's fields.
- *   ② シリアライズ — fixed/nested fields inline + variable fields as 4-byte
- *                    offsets into the variable part (ssz/container.py).
+ *   ② シリアライズ — fixed/nested fields inline (ssz/container.py).
  *   ③ マークル化   — each field's hash_tree_root is a leaf (zero-padded to a
  *                    power of two); pair-hash down to hash_tree_root (crypto/merkleization.py).
  *   ④ 証明・検証   — a field's gindex + sibling witnesses recompute the root
@@ -30,8 +29,7 @@
       コンテナを選ぶと、それが上から下へ各ステージを通る。</p>
       <ol style="padding-left:18px;margin:0 0 9px">
         <li><b>① 構造:</b> 選択中のコンテナのフィールド。</li>
-        <li><b>② シリアライズ:</b> 固定/ネストはインライン、可変(List/Bitlist)は
-        4バイトの <b>offset</b> を残し実データを<b>可変部</b>へ。リスト長が変わっても固定位置は不変。</li>
+        <li><b>② シリアライズ:</b> 固定/ネストはインライン。</li>
         <li><b>③ マークル化:</b> 各フィールドの hash_tree_root が葉(2の冪へ <b>zero-padding</b>)。
         ペアを下へハッシュして <code>hash_tree_root</code> に至る。
         ハッシュは <b>SHA-256</b>(32B チャンク)。本図は見やすさのため疑似ハッシュ(4桁hex)で表示。
@@ -39,28 +37,21 @@
         <li><b>④ 証明・検証:</b> <code>gindex = 2<sup>depth</sup> + position</code>。
         対象葉の<b>兄弟(witness)</b>でルートを再計算して照合。</li>
       </ol>
-      <p><b>プリセット:</b> 「PDF 教材例」= ValidatorRecord(仮想・offset)/ Validator(Ethereum)。
-      「leanSpec 実装」= Checkpoint / Validator(本物) / AttestationData(ネスト) / BlockHeader(深い木+padding)。
+      <p><b>プリセット (leanSpec 実装):</b> Checkpoint / Validator / AttestationData(ネスト) / BlockHeader(深い木+padding)。
       フィールド数で木の深さ・gindex・padding が変わる。</p>
-      <p><b>フィールド種別:</b> 固定 / 可変(offset) / ネスト(子コンテナの htr が葉) / padding(zero)。</p>
-      <p><b>List/Bitlist の内部木:</b> 可変フィールド(例 <code>signatures</code>)を選ぶと、
-      その葉が<b>木の上方向に展開</b>され内部の容量木が現れます。木の
-      <b>高さは要素数ではなく容量(LIMIT)で固定</b>され、不足分は<b>ゼロ部分木</b>で埋め、
-      最後に <code>mix_in_length(root, 長さ)</code> を取った値がコンテナ木の葉になります。
-      「リスト長」スライダーで葉の埋まり方が変わります。</p>
+      <p><b>フィールド種別:</b> 固定 / ネスト(子コンテナの htr が葉) / padding(zero)。</p>
       <p><b>木の色凡例:</b><br>
       <span style="color:#36d399">●</span> 証明対象 leaf &nbsp;
       <span style="color:#5c6a80">●</span> witness (兄弟・提供) &nbsp;
       <span style="color:#a78bfa">●</span> 再計算 (computed) &nbsp;
       <span style="color:#fbbf24">●</span> trusted root</p>
-      <p><b>操作:</b> 「構造」プリセットでコンテナを切替。フィールド(構造ボックス / バイト / 葉)をクリックで証明対象を選択、「検証 ▶」で再計算アニメ。「リスト長」で可変部を伸縮。</p>`,
+      <p><b>操作:</b> 「構造」プリセットでコンテナを切替。フィールド(構造ボックス / バイト / 葉)をクリックで証明対象を選択、「検証 ▶」で再計算アニメ。</p>`,
 
     /* ----------------------- state ----------------------- */
     width: 0,
     height: 0,
-    presetKey: "validatorRecord",
-    listLength: 2,
-    selectedFieldIndex: 1,
+    presetKey: "checkpoint",
+    selectedFieldIndex: 0,
     hoverGindex: -1,
     tree: null,
     presetButtons: [],
@@ -85,7 +76,7 @@
     targetGindex() { return this.base() + this.selectedFieldIndex; },
 
     rebuild() {
-      this.tree = M.buildTree(this.preset(), this.listLength).hashes;
+      this.tree = M.buildTree(this.preset()).hashes;
       if (this.selectedFieldIndex >= this.fields().length) this.selectedFieldIndex = 0;
       this.resetVerify();
     },
@@ -106,56 +97,23 @@
 
     /* ----------------------- geometry ----------------------- */
     serializeTop() { return 116; },
-    /* When a List/Bitlist field is selected the tree grows: its leaf expands
-     * upward into the capacity-sized chunk subtree, so use the full width and a
-     * higher top. Otherwise the original compact box (proof panel on the right). */
-    listSelected() { return this.selectedField().kind === "variable"; },
     treeBox() {
-      const expand = this.listSelected();
-      return {
-        left: 30,
-        top: expand ? 212 : 248,
-        right: expand ? this.width - 30 : this.width * 0.63,
-        bottom: this.height - 96,
-      };
-    },
-    /* Vertical layout in rows. With a list selected, the chunk subtree occupies
-     * the rows above the container leaf row (leaves at row 0, chunk root just
-     * above the list leaf), then mix_in_length feeds the container leaf. */
-    treeLayout() {
-      const containerDepth = Math.max(1, this.depth());
-      const expand = this.listSelected();
-      const chunkDepth = expand
-        ? Math.max(1, M.buildListSubtree(this.selectedField(), this.listLength).depth)
-        : 0;
-      const containerLeafRow = expand ? chunkDepth + 1 : 0;
-      const totalRows = containerLeafRow + containerDepth;
-      return { containerDepth, expand, chunkDepth, containerLeafRow, totalRows };
+      return { left: 30, top: 248, right: this.width * 0.63, bottom: this.height - 96 };
     },
     rowY(row) {
       const box = this.treeBox();
-      const { totalRows } = this.treeLayout();
-      return totalRows === 0 ? (box.top + box.bottom) / 2 : box.top + (row / totalRows) * (box.bottom - box.top);
+      const totalRows = Math.max(1, this.depth());
+      return box.top + (row / totalRows) * (box.bottom - box.top);
     },
-    /** Container node position (leaves at containerLeafRow, root at the bottom row). */
+    /** Container node position (leaves at row 0, root at the bottom row). */
     gindexPos(gindex) {
       const box = this.treeBox();
-      const { containerDepth, containerLeafRow } = this.treeLayout();
+      const containerDepth = Math.max(1, this.depth());
       const level = Math.floor(Math.log2(gindex)); // 0=root … containerDepth=leaves
       const nodesAtLevel = Math.pow(2, level);
       const pos = gindex - nodesAtLevel;
       const x = box.left + (pos + 0.5) * ((box.right - box.left) / nodesAtLevel);
-      return { x, y: this.rowY(containerLeafRow + (containerDepth - level)) };
-    },
-    /** Chunk-subtree node position above the list leaf (centered binary fan-out). */
-    chunkPos(subGindex, listLeafX, span) {
-      const { chunkDepth } = this.treeLayout();
-      const level = Math.floor(Math.log2(subGindex)); // 0=chunk root … chunkDepth=chunk leaves
-      const n = Math.pow(2, level);
-      const pos = subGindex - n;
-      const box = this.treeBox();
-      const x = util.clamp(listLeafX + (pos - (n - 1) / 2) * (span / n), box.left + 12, box.right - 12);
-      return { x, y: this.rowY(chunkDepth - level) };
+      return { x, y: this.rowY(containerDepth - level) };
     },
     structBoxes() {
       const n = this.fields().length;
@@ -164,18 +122,15 @@
       return this.fields().map((field, i) => ({ field, index: i, x: 30 + i * (boxW + gap), w: boxW }));
     },
     segW(bytes) { return util.clamp(38 + bytes * 2, 44, 190); },
-    /** Centered serialize-strip segments (fixed/nested/offset) + variable parts. */
+    /** Centered serialize-strip segments (fixed/nested). */
     segments() {
-      const layout = M.serializeLayout(this.preset(), this.listLength);
+      const layout = M.serializeLayout(this.preset());
       const fields = this.fields();
       const fixedSegs = layout.segs.map((s) => ({ ...s, w: this.segW(s.bytes), fieldIndex: fields.indexOf(s.field) }));
-      const varSegs = layout.varParts.map((p) => ({ ...p, variable: true, w: p.bytes > 0 ? util.clamp(p.bytes * 5, 30, 170) : 0, fieldIndex: fields.indexOf(p.field) }));
-      const total = fixedSegs.reduce((a, s) => a + s.w, 0) + varSegs.reduce((a, s) => a + s.w, 0);
+      const total = fixedSegs.reduce((a, s) => a + s.w, 0);
       let x = (this.width - total) / 2;
       for (const s of fixedSegs) { s.x = x; x += s.w; }
-      const fixedEndX = x;
-      for (const s of varSegs) { s.x = x; x += s.w; }
-      return { layout, fixedSegs, varSegs, fixedEndX };
+      return { layout, fixedSegs };
     },
 
     /* ----------------------- proof roles ----------------------- */
@@ -199,10 +154,7 @@
       this.renderStruct(ctx);
       this.renderSerialize(ctx);
       this.renderTree(ctx);
-      // A List/Bitlist selection expands the tree itself (renderTree draws the
-      // chunk subtree above its leaf), so it takes the full width and the proof
-      // panel is hidden; otherwise show the proof panel on the right.
-      if (!this.listSelected()) this.renderProofPanel(ctx);
+      this.renderProofPanel(ctx);
     },
 
     renderStruct(ctx) {
@@ -219,40 +171,23 @@
         ctx.stroke();
         ctx.restore();
         const field = box.field;
-        const kindNote = field.kind === "variable" ? "可変(offset)" : field.kind === "nested" ? "nested" : `${field.bytes}B`;
+        const kindNote = field.kind === "nested" ? "nested" : `${field.bytes}B`;
         draw.label(ctx, `${field.name}`, box.x + box.w / 2, 44, colors.text, "10px ui-monospace, monospace");
         draw.label(ctx, `${field.type} · ${kindNote}`, box.x + box.w / 2, 59, colors.textDim, "9px ui-monospace, monospace");
       }
     },
 
     renderSerialize(ctx) {
-      const { layout, fixedSegs, varSegs, fixedEndX } = this.segments();
+      const { layout, fixedSegs } = this.segments();
       const top = this.serializeTop();
-      const offNote = layout.varParts.length ? "" : " (可変なし=全固定)";
-      draw.label(ctx, `② シリアライズ — 固定部 ${layout.fixedBytes}B + 可変部 ${layout.variableBytes}B = 合計 ${layout.totalBytes}B${offNote}`, 30, top - 18, colors.accent, "bold 12px ui-monospace, monospace", "left");
+      draw.label(ctx, `② シリアライズ — 合計 ${layout.totalBytes}B (全固定)`, 30, top - 18, colors.accent, "bold 12px ui-monospace, monospace", "left");
       const h = 40;
-      if (varSegs.length) draw.line(ctx, fixedEndX, top - 8, fixedEndX, top + h + 10, colors.textDim, 1.4, true);
       for (const seg of fixedSegs) {
-        const isOffset = seg.kind === "offset";
-        const color = isOffset ? colors.accent : fieldColor(seg.fieldIndex);
+        const color = fieldColor(seg.fieldIndex);
         const selected = seg.fieldIndex === this.selectedFieldIndex;
         this.drawSeg(ctx, seg.x, top, seg.w, h, color, selected);
-        draw.label(ctx, isOffset ? "offset" : seg.field.name, seg.x + seg.w / 2, top + 14, colors.text, "10px ui-monospace, monospace");
-        draw.label(ctx, isOffset ? `→ ${seg.offsetValue}` : `${seg.bytes}B${seg.kind === "nested" ? " nested" : ""}`, seg.x + seg.w / 2, top + 29, colors.textDim, "9px ui-monospace, monospace");
-      }
-      for (const seg of varSegs) {
-        if (seg.w <= 0) continue;
-        this.drawSeg(ctx, seg.x, top, seg.w, h, fieldColor(seg.fieldIndex), seg.fieldIndex === this.selectedFieldIndex);
-        draw.label(ctx, `${seg.field.name} (可変部)`, seg.x + seg.w / 2, top + 14, colors.text, "10px ui-monospace, monospace");
-        draw.label(ctx, `${seg.bytes}B`, seg.x + seg.w / 2, top + 29, colors.textDim, "9px ui-monospace, monospace");
-        // offset → variable arrow
-        const offSeg = fixedSegs.find((s) => s.kind === "offset" && s.fieldIndex === seg.fieldIndex);
-        if (offSeg) {
-          const ocx = offSeg.x + offSeg.w / 2;
-          draw.line(ctx, ocx, top + h + 8, ocx, top + h + 18, colors.accent + "cc", 1.4, true);
-          draw.line(ctx, ocx, top + h + 18, seg.x, top + h + 18, colors.accent + "cc", 1.4, true);
-          draw.arrow(ctx, seg.x - 0.1, top + h + 18, seg.x, top + h + 6, colors.accent, 1.2);
-        }
+        draw.label(ctx, seg.field.name, seg.x + seg.w / 2, top + 14, colors.text, "10px ui-monospace, monospace");
+        draw.label(ctx, `${seg.bytes}B${seg.kind === "nested" ? " nested" : ""}`, seg.x + seg.w / 2, top + 29, colors.textDim, "9px ui-monospace, monospace");
       }
     },
 
@@ -269,9 +204,7 @@
 
     renderTree(ctx) {
       const base = this.base();
-      const listNote = this.listSelected()
-        ? " · List葉↑を容量木+mix_in_lengthに展開" : "";
-      draw.label(ctx, `③ マークル化 — 葉 ${this.fields().length}→${base} (深さ ${this.depth()}, padding ${base - this.fields().length})${listNote}`, 30, 198, colors.accent, "bold 12px ui-monospace, monospace", "left");
+      draw.label(ctx, `③ マークル化 — 葉 ${this.fields().length}→${base} (深さ ${this.depth()}, padding ${base - this.fields().length})`, 30, 198, colors.accent, "bold 12px ui-monospace, monospace", "left");
       // edges
       for (let g = 1; g < base; g++) {
         const a = this.gindexPos(g);
@@ -322,63 +255,13 @@
         draw.label(ctx, "g=" + g, pos.x, pos.y + 8, colors.textDim, "8px ui-monospace, monospace");
         if (isLeaf) {
           const field = isPad ? null : this.fields()[g - base];
-          const cap = isPad ? "0 (pad)" : field.name + (field.kind === "nested" ? " ⊞" : field.kind === "variable" ? " [list]" : "");
+          const cap = isPad ? "0 (pad)" : field.name + (field.kind === "nested" ? " ⊞" : "");
           draw.label(ctx, cap, pos.x, pos.y - radius - 8, isPad ? colors.textDim : role === "target" ? colors.nodeHasMessage : colors.textDim, "9px ui-monospace, monospace");
         }
       }
-      if (this.listSelected()) this.renderChunkSubtree(ctx, base);
       const rootPos = this.gindexPos(1);
       draw.label(ctx, "hash_tree_root = " + this.tree[1], rootPos.x, rootPos.y + 28, colors.prune, "bold 11px ui-monospace, monospace");
       if (this.verifyDone) draw.label(ctx, "✓ 検証成功 (再計算 root = trusted root)", rootPos.x, rootPos.y + 44, colors.nodeHasMessage, "bold 11px ui-monospace, monospace");
-    },
-
-    /** Draw the selected list field's chunk subtree above its container leaf, with a
-     *  mix_in_length edge feeding the leaf (the leaf value = the list's htr). */
-    renderChunkSubtree(ctx, base) {
-      const field = this.selectedField();
-      const sub = M.buildListSubtree(field, this.listLength);
-      const box = this.treeBox();
-      const leafPos = this.gindexPos(base + this.selectedFieldIndex);
-      const span = (box.right - box.left) * 0.5;
-      const cpos = (sg) => this.chunkPos(sg, leafPos.x, span);
-
-      // chunk-tree edges
-      for (let sg = 1; sg < sub.capacity; sg++) {
-        const a = cpos(sg);
-        for (const c of [2 * sg, 2 * sg + 1]) {
-          const b = cpos(c);
-          draw.line(ctx, a.x, a.y, b.x, b.y, colors.graft + "66", 1.3);
-        }
-      }
-      // mix_in_length: chunk root → list leaf
-      const rootP = cpos(1);
-      draw.line(ctx, rootP.x, rootP.y, leafPos.x, leafPos.y - 18, colors.ihave + "cc", 1.6, true);
-      draw.label(ctx, `mix_in_length(root, 長さ=${sub.length})`, (rootP.x + leafPos.x) / 2 + 6,
-        (rootP.y + leafPos.y) / 2, colors.ihave, "8px ui-monospace, monospace", "left");
-      // chunk-tree nodes
-      for (let sg = 1; sg <= 2 * sub.capacity - 1; sg++) {
-        const p = cpos(sg);
-        const isLeaf = sg >= sub.capacity;
-        const idx = sg - sub.capacity;
-        const isPad = isLeaf && idx >= sub.length;
-        const r = isLeaf ? 12 : 13;
-        let fill = colors.node;
-        let stroke = colors.graft;
-        if (isPad) { fill = colors.grid; stroke = colors.textDim; }
-        else if (sg === 1) { fill = "#d1fae5"; }
-        if (isPad) {
-          ctx.save();
-          ctx.setLineDash([3, 3]);
-          draw.disc(ctx, p.x, p.y, r, fill, stroke, 1.2);
-          ctx.restore();
-        } else {
-          draw.disc(ctx, p.x, p.y, r, fill, stroke, sg === 1 ? 2 : 1.3);
-        }
-        draw.label(ctx, sub.hashes[sg] || "…", p.x, p.y - 2, isPad ? colors.textDim : colors.text, "8px ui-monospace, monospace");
-        if (isLeaf) draw.label(ctx, isPad ? "zero" : `[${idx}]`, p.x, p.y - r - 7, colors.textDim, "8px ui-monospace, monospace");
-      }
-      draw.label(ctx, `${field.type}: 容量 ${field.limit}→葉 ${sub.capacity} (高さ ${sub.depth} 固定・不足はゼロ部分木)`,
-        box.left, box.top - 8, colors.graft, "9px ui-monospace, monospace", "left");
     },
 
     renderProofPanel(ctx) {
@@ -463,14 +346,13 @@
 
     /* ----------------------- stats ----------------------- */
     getStats() {
-      const layout = M.serializeLayout(this.preset(), this.listLength);
+      const layout = M.serializeLayout(this.preset());
       const plan = M.proofPlan(this.targetGindex());
       const field = this.selectedField();
       return [
         { label: "コンテナ", value: this.preset().label },
         { label: "フィールド数 / 葉 / 深さ", value: `${this.fields().length} / ${this.base()} / ${this.depth()}` },
-        { label: "合計サイズ", value: `${layout.totalBytes}B (固定 ${layout.fixedBytes} + 可変 ${layout.variableBytes})` },
-        { label: "可変部 (リスト長)", value: layout.varParts.length ? `${this.listLength} (${layout.variableBytes}B)` : "なし" },
+        { label: "合計サイズ", value: `${layout.totalBytes}B (全固定)` },
         { label: "hash_tree_root", value: this.tree[1] },
         { label: "証明対象", value: `${field.name} (g=${this.targetGindex()})` },
         { label: "witness", value: "g" + plan.witnesses.join(", g") },
@@ -500,10 +382,6 @@
       verifyGroup.appendChild(ui.button("検証 ▶", () => { this.verifyClock = 0; this.isVerifying = true; this.verifyDone = false; }, "primary"));
       verifyGroup.appendChild(ui.button("リセット", () => this.resetVerify()));
       container.appendChild(verifyGroup);
-
-      const dataGroup = ui.group("可変部");
-      dataGroup.appendChild(ui.slider("リスト長 (List/Bitlist)", 0, 6, 1, this.listLength, (value) => { this.listLength = value; this.rebuild(); }));
-      container.appendChild(dataGroup);
     },
 
     rebuildFieldButtons() {
