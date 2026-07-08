@@ -33,7 +33,7 @@
 
   const PRESETS = {
     validatorRecord: {
-      label: "ValidatorRecord (PDF ssz/container.py 仮想)", group: "PDF 教材例",
+      label: "ValidatorRecord (PDF 仮想)", group: "PDF 教材例",
       fields: [
         f("id", "uint16", 2, "fixed", "42"),
         f("signatures", "List[Bytes4, 8]", 4, "variable", "[…]", 4, 8),
@@ -41,7 +41,7 @@
       ],
     },
     ethValidator: {
-      label: "Validator (PDF crypto/merkleization.py Ethereum)", group: "PDF 教材例",
+      label: "Validator (PDF Ethereum)", group: "PDF 教材例",
       fields: [
         f("pubkey", "Bytes48", 48, "fixed", "0xab12"),
         f("withdrawal_credentials", "Bytes32", 32, "fixed", "0xcc00"),

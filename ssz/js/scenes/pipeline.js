@@ -229,7 +229,7 @@
       const { layout, fixedSegs, varSegs, fixedEndX } = this.segments();
       const top = this.serializeTop();
       const offNote = layout.varParts.length ? "" : " (可変なし=全固定)";
-      draw.label(ctx, `② シリアライズ (ssz/container.py) — 固定部 ${layout.fixedBytes}B + 可変部 ${layout.variableBytes}B = 合計 ${layout.totalBytes}B${offNote}`, 30, top - 18, colors.accent, "bold 12px ui-monospace, monospace", "left");
+      draw.label(ctx, `② シリアライズ — 固定部 ${layout.fixedBytes}B + 可変部 ${layout.variableBytes}B = 合計 ${layout.totalBytes}B${offNote}`, 30, top - 18, colors.accent, "bold 12px ui-monospace, monospace", "left");
       const h = 40;
       if (varSegs.length) draw.line(ctx, fixedEndX, top - 8, fixedEndX, top + h + 10, colors.textDim, 1.4, true);
       for (const seg of fixedSegs) {
@@ -271,7 +271,7 @@
       const base = this.base();
       const listNote = this.listSelected()
         ? " · List葉↑を容量木+mix_in_lengthに展開" : "";
-      draw.label(ctx, `③ マークル化 (crypto/merkleization.py) — 葉 ${this.fields().length}→${base} (深さ ${this.depth()}, padding ${base - this.fields().length})${listNote}`, 30, 198, colors.accent, "bold 12px ui-monospace, monospace", "left");
+      draw.label(ctx, `③ マークル化 — 葉 ${this.fields().length}→${base} (深さ ${this.depth()}, padding ${base - this.fields().length})${listNote}`, 30, 198, colors.accent, "bold 12px ui-monospace, monospace", "left");
       // edges
       for (let g = 1; g < base; g++) {
         const a = this.gindexPos(g);
@@ -401,7 +401,7 @@
       ctx.restore();
       let ly = y + 18;
       const cx = x + 12;
-      draw.label(ctx, "④ 証明・検証 (crypto/merkleization.py)", cx, ly, colors.accent, "bold 11px ui-monospace, monospace", "left"); ly += 22;
+      draw.label(ctx, "④ 証明・検証", cx, ly, colors.accent, "bold 11px ui-monospace, monospace", "left"); ly += 22;
       draw.label(ctx, `対象: ${field.name}`, cx, ly, colors.nodeHasMessage, "bold 10px ui-monospace, monospace", "left"); ly += 18;
       draw.label(ctx, `gindex = 2^${depth} + ${this.selectedFieldIndex} = ${gindex} (${binary})`, cx, ly, colors.accent, "10px ui-monospace, monospace", "left"); ly += 18;
       const path = binary.slice(1).split("").map((b) => (b === "0" ? "左" : "右")).join("→") || "(根)";
