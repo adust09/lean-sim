@@ -37,7 +37,7 @@
       sectionGroup: "registry",
       fixedSize: false,
       category: "状態 › Validator Registry",
-      explanation: "バリデータ登録簿（可変長リスト・containers/validator.py）。各 Validator は {attestation_public_key: Bytes52, proposal_public_key: Bytes52, index: uint64}。鍵は XMSS（ハッシュベース・耐量子）で BLS ではない。ステーク残高は持たず、投票はバリデータ数で等価に重み付けされる。",
+      explanation: "バリデータ登録簿（可変長リスト）。各 Validator は {attestation_public_key: Bytes52, proposal_public_key: Bytes52, index: uint64}。鍵は XMSS（ハッシュベース・耐量子）で BLS ではない。ステーク残高は持たず、投票はバリデータ数で等価に重み付けされる。",
     },
     chrono_slot: {
       label: "slot",
@@ -86,7 +86,7 @@
       sectionGroup: "voting",
       fixedSize: false,
       category: "状態 › Active Voting",
-      explanation: "票を集めている候補ブロック root の一覧（containers/state.py の justifications_roots）。各 attestation の target がここに記録される。",
+      explanation: "票を集めている候補ブロック root の一覧（justifications_roots）。各 attestation の target がここに記録される。",
     },
     voting_validator_bitfields: {
       label: "justifications_validators",

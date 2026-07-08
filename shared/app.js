@@ -6,7 +6,7 @@
  * scene registered on P2P.scenes implements a small interface:
  *   init(env), resize(w, h), update(dt), render(ctx), onMouse(type, x, y),
  *   getStats(), buildControls(container), and the metadata fields title /
- *   sectionRef / descriptionHTML.
+ *   descriptionHTML.
  */
 "use strict";
 
@@ -22,7 +22,6 @@
   const controlsHost = document.getElementById("controls");
   const statsHost = document.getElementById("stats");
   const descriptionHost = document.getElementById("description");
-  const sectionBadge = document.getElementById("section-badge");
 
   let logicalWidth = 0;
   let logicalHeight = 0;
@@ -99,7 +98,6 @@
     controlsHost.innerHTML = "";
     scene.buildControls(controlsHost);
     descriptionHost.innerHTML = scene.descriptionHTML;
-    sectionBadge.textContent = scene.sectionRef;
     buildStatsPanel(scene);
   }
 
@@ -111,9 +109,7 @@
       const button = document.createElement("button");
       button.className = "tab";
       button.dataset.sceneId = sceneId;
-      button.innerHTML =
-        `<span class="tab-section">${scene.sectionRef}</span>` +
-        `<span class="tab-title">${scene.title}</span>`;
+      button.innerHTML = `<span class="tab-title">${scene.title}</span>`;
       button.addEventListener("click", () => {
         window.location.hash = sceneId;
         activateScene(sceneId);
