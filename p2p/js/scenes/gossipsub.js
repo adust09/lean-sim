@@ -23,7 +23,6 @@
   const scene = {
     id: "gossipsub",
     title: "Gossipsub 伝播",
-    sectionRef: "gossipsub/",
     descriptionHTML: `
       <p><b>問題:</b> 1つのブロックを数千ノードへ数秒で届けたい。全員が全部を転送すると
       帯域が溢れ、DHT のように1ホップずつ正確に配ると遅延が積み重なる。</p>
@@ -37,7 +36,7 @@
         <code>GRAFT</code> で勧誘、多すぎ(&gt;D_high)なら <code>PRUNE</code> で切り離す。</li>
         <li><b>重複排除</b>: 既に持つメッセージの2通目以降は破棄（赤の点滅）。</li>
       </ul>
-      <p><b>leanSpec のパラメータ (gossipsub/parameters.py):</b> Gossipsub
+      <p><b>leanSpec のパラメータ:</b> Gossipsub
       <b>v1.2</b> (<code>/meshsub/1.2.0</code>, IDONTWANT 帯域最適化付き)、
       D=8 / D_low=6 / D_high=12 / D_lazy=6、heartbeat 0.7s。トピックは
       <code>/leanconsensus/{fork_digest}/{name}/ssz_snappy</code> 形式で、

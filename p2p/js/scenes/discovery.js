@@ -27,11 +27,9 @@
   const scene = {
     id: "discovery",
     title: "Discovery v5",
-    sectionRef: "enr/ (discv5: 予定)",
     descriptionHTML: `
-      <p style="color:#8da2bd"><b>注:</b> 現行の leanSpec 参照実装は、ピア発見を
-      <b>ENR から解決した静的ブートストラップピア</b>で行い(<code>cli/bootstrap.py</code>,
-      <code>node/networking/enr/</code>)、discv5/Kademlia DHT はまだ実装されていない。
+      <p style="color:#5c6a80"><b>注:</b> 現行の leanSpec 参照実装は、ピア発見を
+      <b>ENR から解決した静的ブートストラップピア</b>で行い、discv5/Kademlia DHT はまだ実装されていない。
       本シーンは将来 leanSpec に追加が見込まれる discv5 の探索機構を可視化したもの。</p>
       <p><b>問題:</b> 初めて起動したノードは孤立している。数百万のノードの中から、
       同じチェーンを追う相手を見つけたい。</p>
@@ -356,7 +354,7 @@
       ctx.save();
       ctx.globalAlpha = 0.95;
       draw.roundedRect(ctx, x - 8, y - 18, 360, 116, 8);
-      ctx.fillStyle = "#0e1420dd";
+      ctx.fillStyle = "#ffffffdd";
       ctx.fill();
       ctx.restore();
 
@@ -412,7 +410,7 @@
       ctx.save();
       ctx.globalAlpha = 0.95;
       draw.roundedRect(ctx, x - 8, y - 26, panelWidth, ID_BITS * 9 + 40, 8);
-      ctx.fillStyle = "#0e1420dd";
+      ctx.fillStyle = "#ffffffdd";
       ctx.fill();
       ctx.restore();
       draw.label(ctx, "開始ノードの k-bucket", x, y - 12, colors.textDim, "11px ui-monospace, monospace", "left");

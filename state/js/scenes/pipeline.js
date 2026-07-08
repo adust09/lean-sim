@@ -400,18 +400,18 @@
         let borderColor = colors.nodeStroke;
         let textColor = colors.textDim;
         if (result === "pass") {
-          backgroundColor = "#1a3a2a";
+          backgroundColor = "#d1fae5";
           borderColor = colors.nodeHasMessage;
           textColor = colors.nodeHasMessage;
         } else if (result === "fail") {
-          backgroundColor = "#3a1a1a";
+          backgroundColor = "#fecaca";
           borderColor = colors.nodeTarget;
           textColor = colors.nodeTarget;
         } else if (result === "skipped") {
           borderColor = colors.grid;
           textColor = colors.grid;
         } else if (isCurrent) {
-          backgroundColor = "#1a2a3a";
+          backgroundColor = "#dbeafe";
           borderColor = colors.nodeActive;
           textColor = colors.text;
         }
@@ -442,7 +442,7 @@
 
       ctx.save();
       draw.roundedRect(ctx, x, y, w, h, 8);
-      ctx.fillStyle = "#0e1420";
+      ctx.fillStyle = "#ffffff";
       ctx.fill();
       ctx.strokeStyle = this.hoveredFieldKey || this.selectedFieldKey ? colors.nodeActive : colors.grid;
       ctx.lineWidth = 1;
@@ -553,7 +553,7 @@
       const boxY = panelY + panelHeight - boxHeight - 12;
       ctx.save();
       draw.roundedRect(ctx, boxX, boxY, boxWidth, boxHeight, 10);
-      ctx.fillStyle = isAccepted ? "#0d2e1a" : "#2e0d0d";
+      ctx.fillStyle = isAccepted ? "#d1fae5" : "#fecaca";
       ctx.fill();
       ctx.strokeStyle = verdictColor;
       ctx.lineWidth = 2;
@@ -638,7 +638,7 @@
       const scenarioGroup = ui.group("シナリオ (故障注入)");
       const scenarioSelect = document.createElement("select");
       scenarioSelect.style.cssText =
-        "width:100%;margin:4px 0 6px;padding:4px 6px;background:#1c2636;color:#e6edf6;" +
+        "width:100%;margin:4px 0 6px;padding:4px 6px;background:#e4e8ee;color:#1a2030;" +
         "border:1px solid #3a4a63;border-radius:4px;font:11px ui-monospace,monospace;";
       for (const [scenarioKey, scenarioData] of Object.entries(SCENARIOS)) {
         const option = document.createElement("option");
@@ -662,7 +662,7 @@
 
       const exploreGroup = ui.group("構造を見る");
       const infoText = document.createElement("div");
-      infoText.style.cssText = "color:#8da2bd;font-size:11px;line-height:1.5;padding:2px 0 6px;";
+      infoText.style.cssText = "color:#5c6a80;font-size:11px;line-height:1.5;padding:2px 0 6px;";
       infoText.textContent =
         "状態/ブロックのフィールドにホバーで解説を中央に表示。クリックで固定。各フェーズが触るフィールドは橙色でハイライトされます。";
       exploreGroup.appendChild(infoText);

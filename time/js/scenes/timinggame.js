@@ -74,12 +74,10 @@
   const scene = {
     id: "timinggame",
     title: "タイミングゲーム",
-    sectionRef: "timeline.py",
     descriptionHTML: `
       <p><b>提案タイミングと伝搬</b>：提案者は各スロット先頭でブロックを
       ブロードキャストします。leanSpec には<b>スロット内の固定投票デッドラインは無く</b>、
-      MEV 報酬もモデル化されません。代わりにフォークチョイスの処理点が固定されています
-      (<code>timeline.py</code>):</p>
+      MEV 報酬もモデル化されません。代わりにフォークチョイスの処理点が固定されています:</p>
       <ul>
         <li><b>Interval 2（1.6 s）= 署名集約点</b>：アグリゲータがその時点までに
           集まった票を証明に束ねる (<code>aggregate</code>)。</li>

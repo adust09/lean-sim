@@ -22,7 +22,6 @@
   const scene = {
     id: "quic",
     title: "QUIC トランスポート",
-    sectionRef: "transport/quic/",
     descriptionHTML: `
       <p><b>QUIC は UDP 上の信頼性つきトランスポート。</b>TCP と同じ保証(順序・再送・輻輳制御)を
       ユーザ空間で提供しつつ、TCP の構造的な弱点を取り除く。</p>
@@ -35,7 +34,7 @@
       <b>Lean Consensus は QUIC をそのまま採用</b>し、TLS1.3 を統合した <b>1-RTT</b> でハンドシェイクを終える
       — これが本線の唯一のトランスポート。(QUIC 一般の 0-RTT=セッション再開は、leanSpec 参照実装では
       early data を無効化しており本線では使わない。)</p>
-      <p><b>libp2p TLS (transport/quic/tls.py):</b> ALPN は <code>"libp2p"</code>。
+      <p><b>libp2p TLS:</b> ALPN は <code>"libp2p"</code>。
       自己署名 X.509 証明書の独自拡張(OID <code>1.3.6.1.4.1.53594.1.1</code>)に、
       署名プレフィックス <code>libp2p-tls-handshake:</code> を付けて署名した peer identity を埋め込み、
       ハンドシェイク中に相手の PeerId を検証する。</p>
@@ -336,7 +335,7 @@
       // Panel + title. The adopted (QUIC) lane gets a highlighted border + ★ badge.
       ctx.save();
       draw.roundedRect(ctx, x0 + 6, 16, laneWidth - 12, this.height - 60, 10);
-      ctx.fillStyle = lane.adopted ? "#10202b" : colors.panel;
+      ctx.fillStyle = lane.adopted ? "#dbeafe" : colors.panel;
       ctx.fill();
       if (lane.adopted) {
         ctx.lineWidth = 2;

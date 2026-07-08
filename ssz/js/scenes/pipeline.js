@@ -25,33 +25,32 @@
   const scene = {
     id: "pipeline",
     title: "SSZ パイプライン",
-    sectionRef: "ssz/ · merkleization.py",
     descriptionHTML: `
-      <p><b>SSZ を構造からハッシュツリールート、証明まで1本の流れで (ssz/)。</b>
+      <p><b>SSZ を構造からハッシュツリールート、証明まで1本の流れで。</b>
       コンテナを選ぶと、それが上から下へ各ステージを通る。</p>
       <ol style="padding-left:18px;margin:0 0 9px">
         <li><b>① 構造:</b> 選択中のコンテナのフィールド。</li>
-        <li><b>② シリアライズ (ssz/container.py):</b> 固定/ネストはインライン、可変(List/Bitlist)は
+        <li><b>② シリアライズ:</b> 固定/ネストはインライン、可変(List/Bitlist)は
         4バイトの <b>offset</b> を残し実データを<b>可変部</b>へ。リスト長が変わっても固定位置は不変。</li>
-        <li><b>③ マークル化 (crypto/merkleization.py):</b> 各フィールドの hash_tree_root が葉(2の冪へ <b>zero-padding</b>)。
-        ペアを下へハッシュして <code>hash_tree_root</code> に至る。実装(<code>crypto/merkleization.py</code>)の
+        <li><b>③ マークル化:</b> 各フィールドの hash_tree_root が葉(2の冪へ <b>zero-padding</b>)。
+        ペアを下へハッシュして <code>hash_tree_root</code> に至る。
         ハッシュは <b>SHA-256</b>(32B チャンク)。本図は見やすさのため疑似ハッシュ(4桁hex)で表示。
         ※ XMSS 署名内部は Poseidon/KoalaBear で、SSZ merkleization の SHA-256 とは別。</li>
-        <li><b>④ 証明・検証 (crypto/merkleization.py):</b> <code>gindex = 2<sup>depth</sup> + position</code>。
+        <li><b>④ 証明・検証:</b> <code>gindex = 2<sup>depth</sup> + position</code>。
         対象葉の<b>兄弟(witness)</b>でルートを再計算して照合。</li>
       </ol>
-      <p><b>プリセット:</b> 「PDF 教材例」= ValidatorRecord(ssz/container.py 仮想・offset)/ Validator(crypto/merkleization.py Ethereum)。
+      <p><b>プリセット:</b> 「PDF 教材例」= ValidatorRecord(仮想・offset)/ Validator(Ethereum)。
       「leanSpec 実装」= Checkpoint / Validator(本物) / AttestationData(ネスト) / BlockHeader(深い木+padding)。
       フィールド数で木の深さ・gindex・padding が変わる。</p>
       <p><b>フィールド種別:</b> 固定 / 可変(offset) / ネスト(子コンテナの htr が葉) / padding(zero)。</p>
       <p><b>List/Bitlist の内部木:</b> 可変フィールド(例 <code>signatures</code>)を選ぶと、
       その葉が<b>木の上方向に展開</b>され内部の容量木が現れます。木の
       <b>高さは要素数ではなく容量(LIMIT)で固定</b>され、不足分は<b>ゼロ部分木</b>で埋め、
-      最後に <code>mix_in_length(root, 長さ)</code> を取った値がコンテナ木の葉になります
-      (<code>crypto/merkleization.py</code>)。「リスト長」スライダーで葉の埋まり方が変わります。</p>
+      最後に <code>mix_in_length(root, 長さ)</code> を取った値がコンテナ木の葉になります。
+      「リスト長」スライダーで葉の埋まり方が変わります。</p>
       <p><b>木の色凡例:</b><br>
       <span style="color:#36d399">●</span> 証明対象 leaf &nbsp;
-      <span style="color:#8da2bd">●</span> witness (兄弟・提供) &nbsp;
+      <span style="color:#5c6a80">●</span> witness (兄弟・提供) &nbsp;
       <span style="color:#a78bfa">●</span> 再計算 (computed) &nbsp;
       <span style="color:#fbbf24">●</span> trusted root</p>
       <p><b>操作:</b> 「構造」プリセットでコンテナを切替。フィールド(構造ボックス / バイト / 葉)をクリックで証明対象を選択、「検証 ▶」で再計算アニメ。「リスト長」で可変部を伸縮。</p>`,
@@ -213,7 +212,7 @@
         const color = fieldColor(box.index);
         ctx.save();
         draw.roundedRect(ctx, box.x, 30, box.w, 40, 6);
-        ctx.fillStyle = selected ? color + "22" : "#15202f";
+        ctx.fillStyle = selected ? color + "22" : "#f3f5f9";
         ctx.fill();
         ctx.lineWidth = selected ? 2 : 1.3;
         ctx.strokeStyle = color;
@@ -303,13 +302,13 @@
         let stroke = colors.nodeStroke;
         let radius = isLeaf ? 16 : 18;
         if (isPad) { fill = colors.grid; stroke = colors.textDim; }
-        else if (role === "target") { fill = "#1a3040"; stroke = colors.nodeHasMessage; radius = 18; }
-        else if (role === "witness") { fill = "#2a2a3a"; stroke = colors.textDim; }
-        else if (role === "trusted") { fill = "#1a2840"; stroke = colors.nodeSource; radius = 18; }
+        else if (role === "target") { fill = "#dbeafe"; stroke = colors.nodeHasMessage; radius = 18; }
+        else if (role === "witness") { fill = "#e5e7eb"; stroke = colors.textDim; }
+        else if (role === "trusted") { fill = "#dbeafe"; stroke = colors.nodeSource; radius = 18; }
         else if (role === "computed") {
           const idx = intermediate.indexOf(g);
           const shown = (idx >= 0 && idx < revealed) || this.verifyDone;
-          fill = shown ? "#1a1a40" : colors.grid;
+          fill = shown ? "#e0e7ff" : colors.grid;
           stroke = shown ? colors.ihave : colors.textDim + "66";
           if (idx === revealed && this.isVerifying) {
             const pulse = 0.5 + 0.5 * Math.sin(this.verifyClock * 12);
@@ -366,7 +365,7 @@
         let fill = colors.node;
         let stroke = colors.graft;
         if (isPad) { fill = colors.grid; stroke = colors.textDim; }
-        else if (sg === 1) { fill = "#143038"; }
+        else if (sg === 1) { fill = "#d1fae5"; }
         if (isPad) {
           ctx.save();
           ctx.setLineDash([3, 3]);
@@ -394,7 +393,7 @@
       const binary = util.toBinary(gindex, depth + 1);
       ctx.save();
       draw.roundedRect(ctx, x, y, width, this.height - y - 96, 8);
-      ctx.fillStyle = "#0e1420ee";
+      ctx.fillStyle = "#ffffffee";
       ctx.fill();
       ctx.strokeStyle = colors.grid;
       ctx.lineWidth = 1.2;

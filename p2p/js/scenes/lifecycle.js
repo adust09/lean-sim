@@ -123,18 +123,17 @@
   const scene = {
     id: "lifecycle",
     title: "ノードの一生",
-    sectionRef: "node/networking/",
     descriptionHTML: `
       <p><b>1つのノードが Network に参加してからブロックを生成するまで</b>を、1本の
       シナリオとして俯瞰する総まとめ。上部のパイプラインが全行程、下の大パネルが
       現在の段階の実モーション(5.2〜5.5 の各タブと同じシミュレーション)。</p>
       <ol style="padding-left:18px;margin:0 0 9px">
-        <li><b>発見 (enr/):</b> ピアを発見(現行 leanSpec は ENR 解決の静的ブートストラップ、
+        <li><b>発見:</b> ピアを発見(現行 leanSpec は ENR 解決の静的ブートストラップ、
         discv5/XOR 探索は将来予定。本デモは将来機構の XOR 探索を表示)。</li>
-        <li><b>接続 (transport/quic/):</b> QUIC で 1-RTT 接続。</li>
-        <li><b>同期 (reqresp/):</b> Status 交換 → blocks_by_range で不足ブロックを取得。</li>
-        <li><b>購読 (gossipsub/):</b> GRAFT して gossip mesh に参加。</li>
-        <li><b>ブロック生成 (gossipsub/):</b> ブロックを発行し mesh を伝播 → 全体へ。</li>
+        <li><b>接続:</b> QUIC で 1-RTT 接続。</li>
+        <li><b>同期:</b> Status 交換 → blocks_by_range で不足ブロックを取得。</li>
+        <li><b>購読:</b> GRAFT して gossip mesh に参加。</li>
+        <li><b>ブロック生成:</b> ブロックを発行し mesh を伝播 → 全体へ。</li>
       </ol>
       <p>各段階はモーションが終わると自動で次へ進み、最後まで行くと最初へループする。
       「次のステージ ▶」で手動送り、「再生/一時停止」で全体を停止。
@@ -256,7 +255,7 @@
 
         ctx.save();
         draw.roundedRect(ctx, x + 4, BAR_TOP, segmentWidth - 8, SEG_HEIGHT, 8);
-        ctx.fillStyle = active ? "#16263d" : "#121a27";
+        ctx.fillStyle = active ? "#e6efff" : "#ffffff";
         ctx.fill();
         ctx.lineWidth = active ? 2 : 1;
         ctx.strokeStyle = color;

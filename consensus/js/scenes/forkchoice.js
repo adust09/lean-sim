@@ -35,9 +35,8 @@
   const scene = {
     id: "forkchoice",
     title: "フォーク選択と正当化",
-    sectionRef: "fork_choice.py · slot.py",
     descriptionHTML: `
-      <p><b>Attestation の3参照 (fork_choice.py):</b></p>
+      <p><b>Attestation の3参照:</b></p>
       <ul>
         <li><span style="color:#36d399">■</span> <b>Source:</b> 最後に正当化されたチェックポイント (バリデータの「錨」)。</li>
         <li><span style="color:#fbbf24">■</span> <b>Target:</b> 次に正当化すべきチェックポイント。
@@ -48,7 +47,7 @@
       <p><b>操作:</b> ブロックをクリックでヘッド票を移動。「投票を追加」→ 2/3 超で
       <span style="color:#22d3ee">正当化</span>、連続チェーン →
       <span style="color:#36d399">確定</span>。「次のスロット」で先端を延ばす。</p>
-      <p><b>下段ルーラー (slot.py):</b>
+      <p><b>下段ルーラー:</b>
       <span style="color:#36d399">δ≤5 即時窓</span> /
       <span style="color:#a78bfa">平方・長方形数</span> /
       <span style="color:#f87171">無効ギャップ</span></p>
@@ -412,11 +411,11 @@
 
       ctx.save();
       draw.roundedRect(ctx, rulerX - 6, rulerY - 4, rulerWidth + 12, RULER_HEIGHT + 8, 6);
-      ctx.fillStyle = "#0e1420cc";
+      ctx.fillStyle = "#ffffffcc";
       ctx.fill();
       ctx.restore();
 
-      draw.label(ctx, "slot.py 許容ターゲット距離 δ",
+      draw.label(ctx, "許容ターゲット距離 δ",
         rulerX + rulerWidth / 2, rulerY + 8, colors.textDim, "10px ui-monospace,monospace");
 
       function admissibility(delta) {
@@ -498,7 +497,7 @@
 
       const displayControls = ui.group("表示");
       displayControls.appendChild(
-        ui.toggle("slot.py 許容ターゲットルーラー", this.showRuler, (checked) => { this.showRuler = checked; }),
+        ui.toggle("許容ターゲットルーラー", this.showRuler, (checked) => { this.showRuler = checked; }),
       );
       container.appendChild(displayControls);
 

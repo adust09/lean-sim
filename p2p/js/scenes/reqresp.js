@@ -27,7 +27,6 @@
   const scene = {
     id: "reqresp",
     title: "Request-Response",
-    sectionRef: "reqresp/",
     descriptionHTML: `
       <p><b>Gossip がブロードキャストなのに対し、Req/Resp は 1対1 の直接対話。</b>
       同期で履歴を取り寄せたり、取りこぼした特定ブロックをピンポイントで要求する。</p>
@@ -36,7 +35,7 @@
       <b>のみ</b>で、<b>fork digest は含まれない</b>。相手の finalized が自分のチェーンと
       整合するか確認し、相手の <code>head</code> が進んでいれば
       <code>blocks_by_range</code> で差分を要求。
-      <span style="color:#8da2bd">※ 同一ネットワーク(fork)の判定は gossipsub の
+      <span style="color:#5c6a80">※ 同一ネットワーク(fork)の判定は gossipsub の
       トピック名に埋め込まれた fork_digest で行われる(本シーンの Status ではない)。</span></p>
       <p><b>② ストリームの一生:</b> 1リクエスト=1ストリーム(使い捨て)。プロトコルは
       <code>/leanconsensus/req/blocks_by_range/1/ssz_snappy</code>。要求を書いたら即
@@ -45,7 +44,7 @@
       <p><b>③ 空きスロットと再構築:</b> 提案者が不在のスロットはブロックが無い。
       応答側はそれを<b>省略</b>するので、要求側は連続を仮定できず、
       各ブロックの <code>parent_root</code> が直前のハッシュと繋がるか検証して連結する。</p>
-      <p><b>ワイヤ形式 (codec.py):</b> 応答チャンクは
+      <p><b>ワイヤ形式:</b> 応答チャンクは
       <code>[response_code 1B][varint 長さ][Snappy(SSZ)]</code>
       (code: 0=SUCCESS / 1=INVALID_REQUEST / 2=SERVER_ERROR / 3=RESOURCE_UNAVAILABLE)。
       要求は code 無しの <code>[varint 長さ][Snappy(SSZ)]</code>。長さを先に宣言させ、
@@ -256,7 +255,7 @@
         ctx.save();
         ctx.globalAlpha = isArrived ? 1 : 0.35;
         draw.roundedRect(ctx, x, y, boxWidth, 52, 6);
-        ctx.fillStyle = "#15202f";
+        ctx.fillStyle = "#f3f5f9";
         ctx.fill();
         ctx.lineWidth = 1.6;
         ctx.strokeStyle = fill;
@@ -279,7 +278,7 @@
       const y = this.height - 64;
       ctx.save();
       draw.roundedRect(ctx, x, y - 18, 264, 56, 8);
-      ctx.fillStyle = "#0e1420dd";
+      ctx.fillStyle = "#ffffffdd";
       ctx.fill();
       ctx.restore();
       draw.label(ctx, "response chunk wire 形式", x + 10, y - 4, colors.textDim, "10px ui-monospace, monospace", "left");
