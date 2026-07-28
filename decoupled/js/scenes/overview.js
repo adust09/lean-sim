@@ -67,12 +67,16 @@
       両立できない。だから <b>可用性レイヤー (ChFast)</b> と
       <b>ファイナリティレイヤー (ChMaj+ChFin)</b> を分離し、並列に走らせる —
       2層構造は選択の余地がある最適化ではなく、構造的に必要とされる。</p>
+      <p><b>チェーンは1本:</b> 並列に走るのは「チェーン」ではなく<b>投票パイプライン</b>。
+      ブロックを作るのは可用性レイヤーだけで、ファイナリティレイヤーは自分のチェーンを
+      持たず、<u>同じチェーンのプレフィックス</u>に段階的に強い保証を刻む
+      (常に ChFin ⊆ ChMaj ⊆ ChFast のプレフィックス関係 = ebb-and-flow)。</p>
       <p><b>2つのパイプライン:</b><br>
       上段: ~512人のサンプリング委員会 (VRFで毎スロット再選出) が投票し、約2秒ごとに
       小さなブロックを生成する (Goldfish / GHOST-Eph)。<br>
       下段: 全validator (~100万人) がクリティカルパスの<b>外</b>で並列に投票ラウンドを回し、
-      ラウンドが終わるたびに正当化チェックポイントを上段チェーンに刻み、1ラウンド遅れで
-      確定する。</p>
+      ラウンドが終わるたびに正当化チェックポイントを<b>上段の同じチェーン</b>に刻み、
+      1ラウンド遅れで確定する (ラウンド完了時に票がチェックポイントへ流れ込む)。</p>
       <p><b>3段階ハイブリッド・フォーク選択:</b></p>
       <ul>
         <li><span style="color:#36d399">■</span> <b>FFG 正当化:</b> 最新の正当化
@@ -102,6 +106,7 @@
     tipSlot: 0, finalizedSlot: 0, justifiedSlot: 0, majorumStableSlot: 0,
     blocks: [], slotTimer: 0, roundElapsedSlots: 0, scrollOffset: 0,
     committeeDots: [], resampleFlash: 0, roundCompleteFlash: 0,
+    checkpointParticles: [],
 
     init(env) {
       this.width = env.width;
@@ -131,6 +136,7 @@
       this.committeeDots = [];
       this.resampleFlash = 0;
       this.roundCompleteFlash = 0;
+      this.checkpointParticles = [];
       if (this.decoupled) this.ensureCommitteeDots();
     },
 
@@ -165,6 +171,30 @@
       this.justifiedSlot = this.tipSlot;
       this.roundElapsedSlots = 0;
       this.roundCompleteFlash = 1;
+      this.spawnCheckpointParticles();
+    },
+
+    /** Votes visually flow from the validator field INTO the same chain's new checkpoint. */
+    spawnCheckpointParticles() {
+      const box = this.decoupledLayout().validatorBox;
+      for (let i = 0; i < 14; i++) {
+        this.checkpointParticles.push({
+          progress: -this.rng() * 0.3,
+          duration: 0.7 + this.rng() * 0.5,
+          fromX: box.x + 8 + this.rng() * Math.max(1, box.w - 16),
+          fromY: box.y + 6 + this.rng() * Math.max(1, box.h - 12),
+          targetSlot: this.justifiedSlot,
+        });
+      }
+    },
+
+    advanceCheckpointParticles(dt) {
+      const survivors = [];
+      for (const particle of this.checkpointParticles) {
+        particle.progress += dt / particle.duration;
+        if (particle.progress < 1) survivors.push(particle);
+      }
+      this.checkpointParticles = survivors;
     },
 
     /** Majorum only needs a plain majority, so it keeps moving between 1/2 and 2/3. */
@@ -288,6 +318,7 @@
 
     update(dt) {
       this.animateCommitteeDots(dt);
+      this.advanceCheckpointParticles(dt);
       this.resampleFlash = Math.max(0, this.resampleFlash - dt * 2);
       this.roundCompleteFlash = Math.max(0, this.roundCompleteFlash - dt * 1.2);
       if (this.paused) return;
@@ -314,7 +345,7 @@
 
     renderHeader(ctx) {
       const modeLabel = this.decoupled
-        ? "モード: 分離型 (可用性層 ∥ ファイナリティ層が並列)"
+        ? "モード: 分離型 (チェーンは1本 — 並列なのは2つの投票パイプライン)"
         : "モード: 結合型 (現行 Ethereum 相当・単一パイプライン)";
       draw.label(ctx, modeLabel, LEFT_MARGIN, 22, colors.text, "bold 13px ui-monospace,monospace", "left");
     },
@@ -325,12 +356,24 @@
       this.renderCommitteeCluster(ctx, layout.committeeBox);
       this.renderChainLane(ctx, layout.upperLaneY, DECOUPLED_BLOCK_RADIUS, (slot) => this.blockColorDecoupled(slot));
       this.renderZoneBracket(ctx, layout.bracketY);
-      draw.label(ctx, "ファイナリティレイヤー (ChMaj+ChFin)", LEFT_MARGIN, layout.labelLowerY, colors.text, "bold 11px ui-monospace,monospace", "left");
+      draw.label(ctx, "ファイナリティレイヤー (ChMaj+ChFin) — 同じチェーンのチェックポイントを確定 (別チェーンではない)",
+        LEFT_MARGIN, layout.labelLowerY, colors.text, "bold 11px ui-monospace,monospace", "left");
       const stalled = this.participationFraction() < FFG_THRESHOLD;
       const roundProgress = util.clamp(this.roundElapsedSlots / ROUND_SLOTS, 0, 1);
       this.renderValidatorField(ctx, layout.validatorBox, roundProgress, "全validator (~100万) — クリティカルパスの外で並列投票");
       this.renderProgressBar(ctx, layout.progressBar, roundProgress, stalled, "ファイナリティ・ラウンド進捗");
       this.renderCheckpointLink(ctx, layout);
+      this.renderCheckpointParticles(ctx, layout);
+    },
+
+    renderCheckpointParticles(ctx, layout) {
+      for (const particle of this.checkpointParticles) {
+        if (particle.progress <= 0 || !this.isSlotVisible(particle.targetSlot)) continue;
+        const eased = ease.inOutCubic(util.clamp(particle.progress, 0, 1));
+        const x = util.lerp(particle.fromX, this.slotToPixelX(particle.targetSlot), eased);
+        const y = util.lerp(particle.fromY, layout.upperLaneY, eased);
+        draw.disc(ctx, x, y, 3, C_JUSTIFIED, null);
+      }
     },
 
     renderCoupledView(ctx) {
