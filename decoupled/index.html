@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Decoupled Consensus · シミュレータ</title>
+    <link rel="stylesheet" href="../shared/style.css" />
+  </head>
+  <body>
+    <header id="topbar">
+      <div class="brand">
+        <a class="brand-home" href="../index.html">← トピック一覧</a>
+        <span class="brand-title">Decoupled Consensus · シミュレータ</span>
+        <span class="brand-subtitle">ブロック生成とファイナリティの分離を視覚化</span>
+      </div>
+      <nav id="tabs"></nav>
+    </header>
+
+    <main id="layout">
+      <section id="stage-wrap">
+        <canvas id="stage"></canvas>
+      </section>
+
+      <aside id="sidebar">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">コントロール</span>
+          </div>
+          <div id="controls"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">統計</span></div>
+          <div id="stats"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">解説</span></div>
+          <div id="description" class="description"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script src="../shared/core.js"></script>
+    <script src="js/scenes/gasper.js"></script>
+    <script src="js/scenes/decoupled.js"></script>
+    <script src="js/scenes/compare.js"></script>
+    <script src="js/scenes/candidates.js"></script>
+    <script>
+      // Story order: current Ethereum first, then the decoupled design,
+      // then the coupled-vs-decoupled tradeoff, then candidate finality gadgets.
+      window.P2P_SCENE_ORDER = ["gasper", "decoupled", "compare", "candidates"];
+    </script>
+    <script src="../shared/app.js"></script>
+  </body>
+</html>
