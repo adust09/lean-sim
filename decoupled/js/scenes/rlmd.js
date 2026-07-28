@@ -761,7 +761,7 @@
     buildPlaybackControls(container, ui) {
       const playbackGroup = ui.group("再生");
       playbackGroup.appendChild(ui.toggle("一時停止", this.isPaused, (checked) => { this.isPaused = checked; }));
-      playbackGroup.appendChild(ui.slider("速度", 0.25, 4, 0.25, this.speed, (v) => { this.speed = v; }));
+      playbackGroup.appendChild(ui.slider("速度", 0.25, 8, 0.25, this.speed, (v) => { this.speed = v; }));
       playbackGroup.appendChild(ui.button("次のスロット ▶", () => this.advanceFullSlot()));
       container.appendChild(playbackGroup);
     },

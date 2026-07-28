@@ -91,7 +91,7 @@
     skippedCount: 0,
     latencySum: 0, latencyCount: 0, lastFinalizedHeight: null,
     iterationStartTime: 0, simTime: 0,
-    paused: false,
+    paused: false, speed: 1,
 
     init(env) {
       this.width = env.width;
@@ -152,11 +152,12 @@
 
     update(dt) {
       if (this.paused) return;
-      this.simTime += dt;
-      this.phaseElapsed += dt;
-      this.advanceTimers(dt);
+      const scaledDt = dt * this.speed;
+      this.simTime += scaledDt;
+      this.phaseElapsed += scaledDt;
+      this.advanceTimers(scaledDt);
       this.advancePhase();
-      this.advanceParticles(dt);
+      this.advanceParticles(scaledDt);
     },
 
     advanceTimers(dt) {
@@ -494,10 +495,16 @@
       scenarioGroup.appendChild(
         ui.button("リーダーを沈黙させる", () => this.silenceLeader(), "primary"),
       );
-      scenarioGroup.appendChild(
+      container.appendChild(scenarioGroup);
+
+      const playbackGroup = ui.group("再生");
+      playbackGroup.appendChild(
+        ui.slider("速度", 0.25, 8, 0.25, this.speed, (v) => { this.speed = v; }),
+      );
+      playbackGroup.appendChild(
         ui.toggle("一時停止", this.paused, (checked) => { this.paused = checked; }),
       );
-      container.appendChild(scenarioGroup);
+      container.appendChild(playbackGroup);
 
       const resetGroup = ui.group("リセット");
       resetGroup.appendChild(ui.button("最初からやり直す", () => this.resetSimulation(), "danger"));

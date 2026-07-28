@@ -565,7 +565,7 @@
 
       const playbackGroup = ui.group("再生");
       playbackGroup.appendChild(ui.toggle("一時停止", this.paused, (checked) => { this.paused = checked; }));
-      playbackGroup.appendChild(ui.slider("速度", 0.25, 4, 0.25, this.speedMultiplier, (v) => { this.speedMultiplier = v; }));
+      playbackGroup.appendChild(ui.slider("速度", 0.25, 8, 0.25, this.speedMultiplier, (v) => { this.speedMultiplier = v; }));
       container.appendChild(playbackGroup);
 
       const resetGroup = ui.group("リセット");

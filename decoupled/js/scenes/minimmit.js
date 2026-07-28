@@ -493,7 +493,7 @@
       const timingGroup = ui.group("タイミング");
       timingGroup.appendChild(ui.slider("δ (片道メッセージ遅延, ms)", 10, 80, 5, this.deltaMs, (v) => { this.deltaMs = v; }));
       timingGroup.appendChild(ui.slider("Δ (投票収集ウィンドウ, ms)", 40, 240, 10, this.capDeltaMs, (v) => { this.capDeltaMs = v; }));
-      timingGroup.appendChild(ui.slider("速度倍率", 0.25, 3, 0.25, this.speedMultiplier, (v) => { this.speedMultiplier = v; }));
+      timingGroup.appendChild(ui.slider("速度", 0.25, 8, 0.25, this.speedMultiplier, (v) => { this.speedMultiplier = v; }));
       container.appendChild(timingGroup);
 
       const scenarioGroup = ui.group("シナリオ");

@@ -102,7 +102,7 @@
 
     width: 0, height: 0, rng: null,
     n: 60, kappa: 4, adversaryFraction: 20,
-    slotDuration: 4, slotTime: 0, phaseIndex: -1, paused: false,
+    slotDuration: 4, slotTime: 0, phaseIndex: -1, paused: false, speed: 1,
     blocks: [], votes: [], nextBlockId: 0, nextVoteId: 0,
     anchorId: 0, canonicalHeadId: 0,
     currentSlot: 1, scrollSlotOffset: 0,
@@ -274,10 +274,10 @@
     },
 
     onPhaseEnter(phase) {
+      // Phase 3 (freeze) needs no action: views freeze, late direct votes are ignored.
       if (phase === 0) this.enterPropose();
       else if (phase === 1) this.enterVote();
       else if (phase === 2) this.evaluateFastConfirm();
-      else this.enterFreeze();
     },
 
     enterPropose() {
@@ -313,8 +313,6 @@
         this.castVote(validatorId, this.currentSlot, this.currentProposedBlockId);
       }
     },
-
-    enterFreeze() { /* views freeze; no further direct votes are accepted this slot */ },
 
     castVote(validatorId, slot, blockId) {
       if (blockId === null || blockId === undefined) return;
@@ -452,8 +450,9 @@
     },
 
     update(dt) {
-      if (!this.paused) this.advanceTime(dt);
-      this.updateParticles(dt);
+      const scaledDt = dt * this.speed;
+      if (!this.paused) this.advanceTime(scaledDt);
+      this.updateParticles(this.paused ? dt : scaledDt);
       this.updateFlashTimers(dt);
     },
 
@@ -775,6 +774,7 @@
       const ui = P2P.ui;
 
       const playbackGroup = ui.group("再生");
+      playbackGroup.appendChild(ui.slider("速度", 0.25, 8, 0.25, this.speed, (v) => { this.speed = v; }));
       playbackGroup.appendChild(ui.toggle("一時停止", this.paused, (checked) => { this.paused = checked; }));
       playbackGroup.appendChild(ui.button("次のフェーズへ ▶", () => this.stepPhase(), "primary"));
       container.appendChild(playbackGroup);
