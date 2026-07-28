@@ -13,22 +13,25 @@
 (function registerGasper() {
   const { util, draw, colors, ease } = P2P;
 
-  const TOTAL_VALIDATORS = 1048576; // 2^20, display value (today's ~1M active validators)
-  const BASE_SLOT_TIME = 6; // seconds: floor slot time with negligible aggregation cost
-  const AGG_COST_UNIT = 6; // seconds of extra slot time per unit of committee-size scale
-  const REFERENCE_FRACTION = 1 / 32; // today's real committee fraction
-  const COMMITTEE_FRACTIONS = [1 / 128, 1 / 64, 1 / 32, 1 / 16, 1 / 8];
-  const COMMITTEE_FRACTION_LABELS = ["1/128", "1/64", "1/32", "1/16", "1/8"];
+  // Shared model: same fractions, formulas, and tradeoff panel as the
+  // decoupled overview scene, so the two tabs are directly comparable.
+  const model = P2P.decoupledModel;
+  const COMMITTEE_FRACTIONS = model.FRACTIONS;
+  const COMMITTEE_FRACTION_LABELS = model.FRACTION_LABELS;
+  const TOTAL_VALIDATORS = model.TOTAL_VALIDATORS;
+  const slotTimeForFraction = model.slotTimeForFraction;
+  const epochSlotsForFraction = model.epochSlotsForFraction;
+  const ttfForFraction = model.ttfForFraction;
+  const committeeSizeForFraction = model.committeeSizeForFraction;
+
   const JUSTIFY_THRESHOLD = 2 / 3;
-  const DECOUPLED_TARGET_TTF = 10; // seconds, illustrative decoupled-consensus goal
-  const DEFAULT_FRACTION_INDEX = 2; // 1/32, today's real Ethereum committee
+  const DEFAULT_FRACTION_INDEX = model.REFERENCE_FRACTION_INDEX; // 1/32, today's Ethereum
 
   const SLOT_COLUMN_WIDTH = 46;
-  const TIMELINE_TOP = 30;
+  const TIMELINE_TOP = 46;
   const LEFT_MARGIN = 56;
   const RIGHT_MARGIN = 20;
-  const COMMITTEE_DOT_GRID = 8; // 8x8 = 64 dots representing a committee sample
-  const COMMITTEE_BOX_SIZE = 70;
+  const FIELD_DOT_SPACING = 13; // validator-field dot pitch, matches the overview scene
   const MAX_PARTICLES = 90;
   const MAX_EPOCH_HISTORY = 10; // epochs kept behind/ahead of the current one
 
@@ -38,25 +41,6 @@
   const C_BLOCK_DEFAULT = "#4b5b74";
   const C_ATTEST = "#d97706";
   const C_EPOCH_LINE = "#94a3b8";
-  const C_SLOT_TIME_CURVE = "#2563eb";
-  const C_TTF_CURVE = "#dc2626";
-  const C_CURRENT_POINT = "#059669";
-
-  function slotTimeForFraction(fraction) {
-    return BASE_SLOT_TIME + AGG_COST_UNIT * (fraction / REFERENCE_FRACTION);
-  }
-
-  function epochSlotsForFraction(fraction) {
-    return Math.round(1 / fraction);
-  }
-
-  function ttfForFraction(fraction) {
-    return 2 * epochSlotsForFraction(fraction) * slotTimeForFraction(fraction);
-  }
-
-  function committeeSizeForFraction(fraction) {
-    return Math.round(TOTAL_VALIDATORS * fraction);
-  }
 
   const scene = {
     id: "gasper",
@@ -74,6 +58,11 @@
       エポックが長くなり TTF が伸び、委員会を大きくすればエポックは短いが集約コストで
       スロット自体が遅くなる。<b>この曲線のどこを選んでも「速いブロック」と「速い確定」は
       両立しない</b> —— これが分離型コンセンサス (decoupled consensus) が必要とされる理由。</p>
+      <p><b>比較の見方:</b> この曲線パネルは次タブ「分離型アーキテクチャ全体像」と
+      <u>同一の軸・同一のレンジ</u>で表示される。左端の
+      <span style="color:#7c3aed">紫の点</span>が分離型の動作点 (~512人委員会・スロット2秒・
+      TTF 32秒) —— 曲線上のどの点でもなく「曲線の外」にあることが分離の意義。
+      画面のレイヤー順 (チェーン → バリデーター層 → 投票進捗 → 曲線) も両タブで共通。</p>
       <p><b>色凡例:</b><br>
       <span style="color:#4b5b74">■</span> 通常ブロック &nbsp;
       <span style="color:#a78bfa">■</span> チェックポイント (未正当化) &nbsp;
@@ -191,13 +180,13 @@
 
     spawnAttestParticles(slotIndex) {
       if (!this.isSlotVisible(slotIndex)) return;
-      const box = this.committeeBoxRect();
+      const box = this.fieldBoxRect();
       for (let i = 0; i < 5; i++) {
         this.attestParticles.push({
           progress: 0,
           duration: 0.5 + this.rng() * 0.35,
-          fromX: box.x + this.rng() * box.size,
-          fromY: box.y + this.rng() * box.size,
+          fromX: box.x + 8 + this.rng() * Math.max(1, box.w - 16),
+          fromY: box.y + 6 + this.rng() * Math.max(1, box.h - 12),
           targetSlot: slotIndex,
         });
       }
@@ -228,17 +217,22 @@
       }
     },
 
-    committeeBoxRect() {
-      return { x: LEFT_MARGIN, y: TIMELINE_TOP + 6, size: COMMITTEE_BOX_SIZE };
+    /* Unified row order shared with the overview scene:
+       (1) chain lane -> (2) validator layer -> (3) vote progress -> (4) tradeoff panel */
+
+    blockRowY() { return TIMELINE_TOP + 22; },
+
+    slotLabelRowY() { return this.blockRowY() + 26; },
+
+    fieldBoxRect() {
+      const y = this.slotLabelRowY() + 28;
+      const h = util.clamp(this.height - y - 200, 46, 110);
+      return { x: LEFT_MARGIN, y, w: Math.max(60, this.width - LEFT_MARGIN - RIGHT_MARGIN), h };
     },
 
-    blockRowY() {
-      const box = this.committeeBoxRect();
-      return box.y + box.size + 46;
-    },
-
-    voteBarRowY() {
-      return this.blockRowY() + 26;
+    progressBarRect() {
+      const field = this.fieldBoxRect();
+      return { x: field.x, y: field.y + field.h + 26, w: field.w, h: 14 };
     },
 
     epochLineTop() {
@@ -246,23 +240,17 @@
     },
 
     epochLineBottom() {
-      return this.voteBarRowY() + 16;
+      return this.slotLabelRowY() + 6;
     },
 
-    tradeoffTop() {
-      return Math.min(this.voteBarRowY() + 56, this.height - 90);
-    },
-
-    tradeoffBottom() {
-      return this.height - 24;
-    },
-
-    tradeoffLeft() {
-      return LEFT_MARGIN + 10;
-    },
-
-    tradeoffRight() {
-      return this.width - RIGHT_MARGIN - 10;
+    panelRect() {
+      const bar = this.progressBarRect();
+      return {
+        left: LEFT_MARGIN + 10,
+        top: Math.min(bar.y + bar.h + 48, this.height - 90),
+        right: this.width - RIGHT_MARGIN - 10,
+        bottom: this.height - 24,
+      };
     },
 
     /* -------------------------- rendering -------------------------- */
@@ -270,12 +258,15 @@
     render(ctx) {
       draw.clear(ctx, this.width, this.height);
       this.renderEpochBoundaries(ctx);
-      this.renderCommitteeBox(ctx);
       this.renderSlotBlocks(ctx);
-      this.renderVoteBars(ctx);
       this.renderParticles(ctx);
       this.renderTimelineLabels(ctx);
-      this.renderTradeoffPanel(ctx);
+      this.renderValidatorField(ctx);
+      this.renderEpochProgressBar(ctx);
+      model.drawPanel(ctx, this.panelRect(), {
+        currentIndex: this.fractionIndex,
+        hoverIndex: this.hoverFractionIndex,
+      });
     },
 
     renderEpochBoundaries(ctx) {
@@ -297,25 +288,34 @@
       }
     },
 
-    renderCommitteeBox(ctx) {
-      const box = this.committeeBoxRect();
-      draw.roundedRect(ctx, box.x - 6, box.y - 6, box.size + 12, box.size + 12, 6);
+    /** Full validator set drawn like the overview scene; the current slot's
+        committee fraction is the highlighted prefix of the dot field. */
+    renderValidatorField(ctx) {
+      const box = this.fieldBoxRect();
+      if (box.w <= 0 || box.h <= 0) return;
+      draw.roundedRect(ctx, box.x - 6, box.y - 6, box.w + 12, box.h + 12, 6);
       ctx.fillStyle = colors.panel;
       ctx.fill();
       ctx.strokeStyle = colors.grid;
       ctx.lineWidth = 1;
       ctx.stroke();
-      const cell = box.size / COMMITTEE_DOT_GRID;
-      for (let row = 0; row < COMMITTEE_DOT_GRID; row++) {
-        for (let col = 0; col < COMMITTEE_DOT_GRID; col++) {
-          const cx = box.x + col * cell + cell / 2;
-          const cy = box.y + row * cell + cell / 2;
-          draw.disc(ctx, cx, cy, Math.max(1.5, cell * 0.28), colors.nodeStroke, null);
+      const cols = Math.max(6, Math.floor(box.w / FIELD_DOT_SPACING));
+      const rows = Math.max(3, Math.floor(box.h / FIELD_DOT_SPACING));
+      const total = cols * rows;
+      const committeeCount = Math.max(1, Math.round(total * this.fraction()));
+      let index = 0;
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const x = box.x + 8 + col * ((box.w - 16) / Math.max(1, cols - 1));
+          const y = box.y + 8 + row * ((box.h - 16) / Math.max(1, rows - 1));
+          draw.disc(ctx, x, y, 2.2, index < committeeCount ? C_ATTEST : colors.nodeDead, null);
+          index++;
         }
       }
       draw.label(
-        ctx, `委員会サンプル (64/${this.committeeSize().toLocaleString("ja-JP")})`,
-        box.x + box.size / 2, box.y + box.size + 16, colors.textDim, "10px ui-monospace,monospace",
+        ctx,
+        `全validator (${TOTAL_VALIDATORS.toLocaleString("ja-JP")}) — 毎スロット ${COMMITTEE_FRACTION_LABELS[this.fractionIndex]} (${this.committeeSize().toLocaleString("ja-JP")}人) が委員会として投票 (クリティカルパス上)`,
+        box.x + box.w / 2, box.y + box.h + 14, colors.textDim, "10px ui-monospace,monospace",
       );
     },
 
@@ -348,24 +348,24 @@
       }
     },
 
-    renderVoteBars(ctx) {
-      const maxVisible = this.visibleSlotCount();
-      const y = this.voteBarRowY();
-      const barHeight = 8;
-      for (let i = 0; i < maxVisible; i++) {
-        const slot = this.scrollOffset + i;
-        const x = this.slotToPixelX(slot);
-        const epoch = this.ensureEpoch(this.epochOfSlot(slot));
-        const w = Math.max(14, SLOT_COLUMN_WIDTH - 12);
-        ctx.fillStyle = colors.grid;
-        ctx.fillRect(x - w / 2, y, w, barHeight);
-        const fillColor = epoch.status === "finalized" ? C_FINALIZED : epoch.status === "justified" ? C_JUSTIFIED : C_ATTEST;
-        ctx.fillStyle = fillColor;
-        ctx.fillRect(x - w / 2, y, w * epoch.votesFraction, barHeight);
-      }
+    /** Single progress bar in the overview scene's grammar: current-epoch
+        vote accumulation toward the 2/3 justification threshold. */
+    renderEpochProgressBar(ctx) {
+      const bar = this.progressBarRect();
+      const epoch = this.ensureEpoch(this.epochOfSlot(this.completedSlots));
+      ctx.fillStyle = colors.grid;
+      ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+      const fillColor = epoch.status === "finalized" ? C_FINALIZED : epoch.status === "justified" ? C_JUSTIFIED : C_ATTEST;
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(bar.x, bar.y, bar.w * util.clamp(epoch.votesFraction, 0, 1), bar.h);
+      ctx.strokeStyle = colors.textDim;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
+      const thresholdX = bar.x + bar.w * JUSTIFY_THRESHOLD;
+      draw.line(ctx, thresholdX, bar.y - 3, thresholdX, bar.y + bar.h + 3, colors.text, 1.5, false);
       draw.label(
-        ctx, "エポック投票率 (2/3 で正当化)", LEFT_MARGIN, y + barHeight + 12,
-        colors.textDim, "10px ui-monospace,monospace", "left",
+        ctx, `エポック ${epoch.index} の投票蓄積: ${Math.round(epoch.votesFraction * 100)}% (2/3 で正当化 → 次エポックで確定)`,
+        bar.x, bar.y + bar.h + 13, colors.textDim, "10px ui-monospace,monospace", "left",
       );
     },
 
@@ -396,99 +396,13 @@
       }
     },
 
-    /** Curve data plus pixel-mapping closures for the tradeoff panel. */
-    tradeoffScales() {
-      const top = this.tradeoffTop();
-      const bottom = this.tradeoffBottom();
-      const left = this.tradeoffLeft();
-      const right = this.tradeoffRight();
-      const n = COMMITTEE_FRACTIONS.length;
-      const slotTimes = COMMITTEE_FRACTIONS.map(slotTimeForFraction);
-      const ttfs = COMMITTEE_FRACTIONS.map(ttfForFraction);
-      const slotMin = Math.min(...slotTimes);
-      const slotMax = Math.max(...slotTimes);
-      const ttfMin = Math.min(...ttfs);
-      const ttfMax = Math.max(...ttfs);
-      const px = (i) => left + (i / (n - 1)) * (right - left);
-      const pySlot = (v) => bottom - ((v - slotMin) / (slotMax - slotMin || 1)) * (bottom - top);
-      const pyTtf = (v) => bottom - ((v - ttfMin) / (ttfMax - ttfMin || 1)) * (bottom - top);
-      return { top, bottom, left, right, n, slotTimes, ttfs, slotMin, slotMax, ttfMin, ttfMax, px, pySlot, pyTtf };
-    },
-
-    renderTradeoffPanel(ctx) {
-      const s = this.tradeoffScales();
-      draw.roundedRect(ctx, s.left - 10, s.top - 26, s.right - s.left + 20, s.bottom - s.top + 46, 6);
-      ctx.fillStyle = colors.panel;
-      ctx.fill();
-      ctx.strokeStyle = colors.grid;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      draw.label(
-        ctx, "トレードオフ曲線: 委員会サイズ vs スロット時間 / 最小TTF", s.left, s.top - 14,
-        colors.text, "bold 11px ui-monospace,monospace", "left",
-      );
-
-      this.drawCurve(ctx, s.slotTimes.map((v, i) => ({ x: s.px(i), y: s.pySlot(v) })), C_SLOT_TIME_CURVE);
-      this.drawCurve(ctx, s.ttfs.map((v, i) => ({ x: s.px(i), y: s.pyTtf(v) })), C_TTF_CURVE);
-
-      for (let i = 0; i < s.n; i++) {
-        const x = s.px(i);
-        draw.label(ctx, COMMITTEE_FRACTION_LABELS[i], x, s.bottom + 14, colors.textDim, "10px ui-monospace,monospace");
-        if (i === this.hoverFractionIndex) {
-          draw.line(ctx, x, s.top, x, s.bottom, colors.textDim + "55", 1, true);
-        }
-      }
-
-      const curX = s.px(this.fractionIndex);
-      draw.glow(ctx, curX, s.pySlot(s.slotTimes[this.fractionIndex]), 14, C_CURRENT_POINT);
-      draw.disc(ctx, curX, s.pySlot(s.slotTimes[this.fractionIndex]), 5, C_CURRENT_POINT, colors.text, 1.5);
-      draw.disc(ctx, curX, s.pyTtf(s.ttfs[this.fractionIndex]), 5, C_CURRENT_POINT, colors.text, 1.5);
-      this.renderTradeoffLegend(ctx, s);
-    },
-
-    renderTradeoffLegend(ctx, s) {
-      draw.label(
-        ctx, `● スロット時間 (${s.slotMin.toFixed(1)}〜${s.slotMax.toFixed(1)}秒)`, s.left, s.top - 26,
-        C_SLOT_TIME_CURVE, "10px ui-monospace,monospace", "left",
-      );
-      draw.label(
-        ctx, `● 最小TTF (${s.ttfMin.toFixed(0)}〜${s.ttfMax.toFixed(0)}秒)`, s.left + 220, s.top - 26,
-        C_TTF_CURVE, "10px ui-monospace,monospace", "left",
-      );
-      draw.label(ctx, "● 現在値", s.right, s.top - 26, C_CURRENT_POINT, "10px ui-monospace,monospace", "right");
-    },
-
-    drawCurve(ctx, points, color) {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      points.forEach((point, index) => {
-        if (index === 0) ctx.moveTo(point.x, point.y);
-        else ctx.lineTo(point.x, point.y);
-      });
-      ctx.stroke();
-      ctx.restore();
-      for (const point of points) draw.disc(ctx, point.x, point.y, 3, color, null);
-    },
-
     /* -------------------------- interaction -------------------------- */
 
     onMouse(type, x, y) {
       if (type !== "move" && type !== "click") return;
-      const top = this.tradeoffTop();
-      const bottom = this.tradeoffBottom();
-      const left = this.tradeoffLeft();
-      const right = this.tradeoffRight();
-      if (y < top - 26 || y > bottom || x < left || x > right) {
-        this.hoverFractionIndex = -1;
-        return;
-      }
-      const ratio = util.clamp((x - left) / (right - left), 0, 1);
-      const index = Math.round(ratio * (COMMITTEE_FRACTIONS.length - 1));
+      const index = model.hitFractionIndex(this.panelRect(), x, y);
       this.hoverFractionIndex = index;
-      if (type === "click") this.setFractionIndex(index);
+      if (type === "click" && index >= 0) this.setFractionIndex(index);
     },
 
     getStats() {
@@ -508,7 +422,7 @@
         { label: "最小 TTF (現設定)", value: `${minTtf.toFixed(0)} 秒 (${(minTtf / 60).toFixed(1)} 分)` },
         {
           label: "分離型との比較",
-          value: `分離型目標 TTF ≈ ${DECOUPLED_TARGET_TTF} 秒 (現行比 約1/${Math.round(minTtf / DECOUPLED_TARGET_TTF)})`,
+          value: `分離型の動作点 TTF ${model.DECOUPLED_POINT.ttfSec} 秒 / スロット ${model.DECOUPLED_POINT.slotTimeSec} 秒 (曲線パネルの紫点)`,
         },
       ];
     },

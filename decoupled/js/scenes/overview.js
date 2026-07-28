@@ -93,6 +93,11 @@
       参加率が2/3を下回ると分離モードでは<b>ファイナリティだけ</b>が止まり、上段チェーンは
       ブロックを作り続ける。結合モード (現行のBFT単独の枠組み) では同じ状況で
       <b>チェーン全体</b>が停止する — これが対比の要点。</p>
+      <p><b>比較の見方:</b> 最下段のトレードオフ曲線は前タブ「現行 Gasper」と
+      <u>同一の軸・同一のレンジ</u>。分離モードでは左端の
+      <span style="color:#7c3aed">紫の点</span> (曲線の外) が現在の動作点として光り、
+      結合モードでは曲線上の 1/32 に戻る。レイヤー順 (チェーン → バリデーター層 →
+      投票進捗 → 曲線) も両タブ共通。</p>
       <p><b>色凡例:</b><br>
       <span style="color:#36d399">●</span> 確定済み (Finalized) &nbsp;
       <span style="color:#22d3ee">●</span> 正当化チェックポイント (Justified) &nbsp;
@@ -217,7 +222,10 @@
         return 2 * ROUND_SLOTS * DECOUPLED_SLOT_INTERVAL;
       }
       if (this.isProductionHalted()) return null;
-      return COUPLED_FINALITY_LAG * COUPLED_SLOT_INTERVAL;
+      // Report the shared-model value (2 epochs at 1/32 = 768s) so the number
+      // matches the Gasper tab; the on-screen lag animation is compressed.
+      const model = P2P.decoupledModel;
+      return model.ttfForFraction(model.FRACTIONS[model.REFERENCE_FRACTION_INDEX]);
     },
 
     /* -------------------------- committee resampling -------------------------- */
@@ -341,6 +349,27 @@
       this.renderHeader(ctx);
       if (this.decoupled) this.renderDecoupledView(ctx);
       else this.renderCoupledView(ctx);
+      this.renderTradeoffPanel(ctx);
+    },
+
+    tradeoffPanelRect() {
+      const bar = this.decoupled ? this.decoupledLayout().progressBar : this.coupledLayout().progressBar;
+      return {
+        left: LEFT_MARGIN + 10,
+        top: Math.min(bar.y + bar.h + 64, this.height - 90),
+        right: this.width - RIGHT_MARGIN - 10,
+        bottom: this.height - 24,
+      };
+    },
+
+    /** Same panel as the Gasper tab (identical axes/ranges via the shared model).
+        Decoupled mode sits on the purple off-curve point; coupled mode on 1/32. */
+    renderTradeoffPanel(ctx) {
+      const rect = this.tradeoffPanelRect();
+      if (rect.bottom - rect.top < 50 || rect.right - rect.left < 200) return;
+      P2P.decoupledModel.drawPanel(ctx, rect, this.decoupled
+        ? { currentIndex: -1, highlightDecoupled: true }
+        : { currentIndex: P2P.decoupledModel.REFERENCE_FRACTION_INDEX });
     },
 
     renderHeader(ctx) {
@@ -385,7 +414,7 @@
       draw.label(ctx, "統合レーン (可用性+ファイナリティが結合)", LEFT_MARGIN, layout.labelY, colors.text, "bold 11px ui-monospace,monospace", "left");
       this.renderChainLane(ctx, layout.mainLaneY, COUPLED_BLOCK_RADIUS, (slot) => this.blockColorCoupled(slot));
       const slotProgress = this.isProductionHalted() ? 0 : util.clamp(this.slotTimer / this.currentSlotInterval(), 0, 1);
-      this.renderValidatorField(ctx, layout.fieldBox, slotProgress, "全validator (~100万) — 毎スロット、クリティカルパス上で署名収集");
+      this.renderValidatorField(ctx, layout.fieldBox, slotProgress, "全validator (~100万) — 毎スロット 1/32 が委員会として投票し、32スロット=1エポックで1投票ラウンド (クリティカルパス上)");
       this.renderProgressBar(ctx, layout.progressBar, slotProgress, this.isProductionHalted(), "このブロックの署名収集進捗");
     },
 
@@ -498,7 +527,7 @@
         : util.clamp(this.slotTimer / this.currentSlotInterval(), 0, 1);
       const committeeLabel = this.decoupled
         ? `${COMMITTEE_ACTUAL_SIZE.toLocaleString("ja-JP")} (毎スロット再サンプリング)`
-        : `全 ${TOTAL_VALIDATORS.toLocaleString("ja-JP")} (毎スロット全員)`;
+        : `${Math.round(TOTAL_VALIDATORS / 32).toLocaleString("ja-JP")} (全体の 1/32、Gasperタブと同モデル)`;
       const ttf = this.ttfEstimateSeconds();
       return [
         { label: "モード", value: this.decoupled ? "分離モード" : "結合モード" },
@@ -512,7 +541,7 @@
           label: "投票収集進捗",
           value: haltedChain ? "—(チェーン停止中)" : `${Math.round(votingProgress * 100)}%${stalledFinality ? " (< 2/3 停止)" : ""}`,
         },
-        { label: "TTF推定", value: ttf === null ? "— (停止中)" : `${ttf.toFixed(0)} 秒` },
+        { label: "TTF推定", value: ttf === null ? "— (停止中)" : `${ttf.toFixed(0)} 秒${this.decoupled ? "" : " (アニメは短縮表示)"}` },
       ];
     },
 
