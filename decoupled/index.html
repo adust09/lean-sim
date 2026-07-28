@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lean Consensus · Decoupled Consensus シミュレータ</title>
+    <link rel="stylesheet" href="../shared/style.css" />
+  </head>
+  <body>
+    <header id="topbar">
+      <div class="brand">
+        <a class="brand-home" href="../index.html">← トピック一覧</a>
+        <span class="brand-title">Lean Consensus · Decoupled Consensus シミュレータ</span>
+        <span class="brand-subtitle">現行 Ethereum と分離型コンセンサスの比較</span>
+      </div>
+      <nav id="tabs"></nav>
+    </header>
+
+    <main id="layout">
+      <section id="stage-wrap">
+        <canvas id="stage"></canvas>
+      </section>
+
+      <aside id="sidebar">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">コントロール</span>
+          </div>
+          <div id="controls"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">統計</span></div>
+          <div id="stats"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">解説</span></div>
+          <div id="description" class="description"></div>
+        </div>
+      </aside>
+    </main>
+
+    <script src="../shared/core.js"></script>
+    <script src="js/scenes/gasper.js"></script>
+    <script src="js/scenes/overview.js"></script>
+    <script src="js/scenes/goldfish.js"></script>
+    <script src="js/scenes/rlmd.js"></script>
+    <script src="js/scenes/simplex.js"></script>
+    <script src="js/scenes/minimmit.js"></script>
+    <script>
+      // Order tells the story: today's coupled design and its tradeoff, the
+      // decoupled architecture, then each layer's candidate protocol
+      // (available chain: Goldfish / RLMD-GHOST; finality: Simplex / Minimmit).
+      window.P2P_SCENE_ORDER = [
+        "gasper",
+        "overview",
+        "goldfish",
+        "rlmd",
+        "simplex",
+        "minimmit",
+      ];
+    </script>
+    <script src="../shared/app.js"></script>
+  </body>
+</html>
