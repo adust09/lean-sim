@@ -72,7 +72,7 @@
     ctx.strokeStyle = colors.grid;
     ctx.lineWidth = 1;
     ctx.stroke();
-    draw.label(ctx, "トレードオフ曲線 (両タブ共通): 委員会サイズ vs スロット時間 / 最小TTF",
+    draw.label(ctx, "トレードオフ曲線: 委員会サイズ vs スロット時間 / 最小TTF",
       rect.left, rect.top - 14, colors.text, "bold 11px ui-monospace,monospace", "left");
   }
 

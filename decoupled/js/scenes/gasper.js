@@ -54,15 +54,13 @@
       <span style="color:#a78bfa">正当化 (justified)</span> され、続くエポック N+1 も
       正当化されて初めて N が <span style="color:#36d399">確定 (finalized)</span> する。
       最短でも 2 エポック分、768〜960秒 (約12.8〜16分) かかる。</p>
-      <p><b>トレードオフ:</b> 下段の曲線が示す通り、委員会を小さくすればスロットは速いが
-      エポックが長くなり TTF が伸び、委員会を大きくすればエポックは短いが集約コストで
-      スロット自体が遅くなる。<b>この曲線のどこを選んでも「速いブロック」と「速い確定」は
-      両立しない</b> —— これが分離型コンセンサス (decoupled consensus) が必要とされる理由。</p>
-      <p><b>比較の見方:</b> この曲線パネルは次タブ「分離型アーキテクチャ全体像」と
-      <u>同一の軸・同一のレンジ</u>で表示される。左端の
-      <span style="color:#7c3aed">紫の点</span>が分離型の動作点 (~512人委員会・スロット2秒・
-      TTF 32秒) —— 曲線上のどの点でもなく「曲線の外」にあることが分離の意義。
-      画面のレイヤー順 (チェーン → バリデーター層 → 投票進捗 → 曲線) も両タブで共通。</p>
+      <p><b>トレードオフ:</b> 委員会サイズのスライダーを動かすと、スロット時間・エポック長・
+      TTF が連動して変わる。委員会を小さくすればスロットは速いがエポックが長くなり TTF が
+      伸び、大きくすればエポックは短いが集約コストでスロット自体が遅くなる。
+      <b>どこを選んでも「速いブロック」と「速い確定」は両立しない</b> —— 定量的な比較は
+      「トレードオフ曲線」タブへ。</p>
+      <p><b>比較の見方:</b> 画面のレイヤー順 (チェーン → バリデーター層 → 投票進捗) と
+      数値モデルは「分離型アーキテクチャ全体像」タブと共通。</p>
       <p><b>色凡例:</b><br>
       <span style="color:#4b5b74">■</span> 通常ブロック &nbsp;
       <span style="color:#a78bfa">■</span> チェックポイント (未正当化) &nbsp;
@@ -75,7 +73,7 @@
     paused: false, speed: 1,
     simTime: 0, completedSlots: 0, scrollOffset: 0,
     epochs: [], latestJustifiedEpoch: -1, latestFinalizedEpoch: -1,
-    attestParticles: [], hoverFractionIndex: -1,
+    attestParticles: [],
 
     init(env) {
       this.width = env.width;
@@ -84,7 +82,6 @@
       this.fractionIndex = DEFAULT_FRACTION_INDEX;
       this.paused = false;
       this.speed = 1;
-      this.hoverFractionIndex = -1;
       this.resetSimulation();
     },
 
@@ -226,7 +223,7 @@
 
     fieldBoxRect() {
       const y = this.slotLabelRowY() + 28;
-      const h = util.clamp(this.height - y - 200, 46, 110);
+      const h = util.clamp(this.height - y - 96, 46, 220);
       return { x: LEFT_MARGIN, y, w: Math.max(60, this.width - LEFT_MARGIN - RIGHT_MARGIN), h };
     },
 
@@ -243,15 +240,6 @@
       return this.slotLabelRowY() + 6;
     },
 
-    panelRect() {
-      const bar = this.progressBarRect();
-      return {
-        left: LEFT_MARGIN + 10,
-        top: Math.min(bar.y + bar.h + 48, this.height - 90),
-        right: this.width - RIGHT_MARGIN - 10,
-        bottom: this.height - 24,
-      };
-    },
 
     /* -------------------------- rendering -------------------------- */
 
@@ -263,10 +251,6 @@
       this.renderTimelineLabels(ctx);
       this.renderValidatorField(ctx);
       this.renderEpochProgressBar(ctx);
-      model.drawPanel(ctx, this.panelRect(), {
-        currentIndex: this.fractionIndex,
-        hoverIndex: this.hoverFractionIndex,
-      });
     },
 
     renderEpochBoundaries(ctx) {
@@ -396,15 +380,6 @@
       }
     },
 
-    /* -------------------------- interaction -------------------------- */
-
-    onMouse(type, x, y) {
-      if (type !== "move" && type !== "click") return;
-      const index = model.hitFractionIndex(this.panelRect(), x, y);
-      this.hoverFractionIndex = index;
-      if (type === "click" && index >= 0) this.setFractionIndex(index);
-    },
-
     getStats() {
       const epoch = this.ensureEpoch(this.epochOfSlot(this.completedSlots));
       const minTtf = ttfForFraction(this.fraction());
@@ -422,7 +397,7 @@
         { label: "最小 TTF (現設定)", value: `${minTtf.toFixed(0)} 秒 (${(minTtf / 60).toFixed(1)} 分)` },
         {
           label: "分離型との比較",
-          value: `分離型の動作点 TTF ${model.DECOUPLED_POINT.ttfSec} 秒 / スロット ${model.DECOUPLED_POINT.slotTimeSec} 秒 (曲線パネルの紫点)`,
+          value: `分離型の動作点 TTF ${model.DECOUPLED_POINT.ttfSec} 秒 / スロット ${model.DECOUPLED_POINT.slotTimeSec} 秒 (「トレードオフ曲線」タブ参照)`,
         },
       ];
     },

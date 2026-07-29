@@ -93,11 +93,9 @@
       参加率が2/3を下回ると分離モードでは<b>ファイナリティだけ</b>が止まり、上段チェーンは
       ブロックを作り続ける。結合モード (現行のBFT単独の枠組み) では同じ状況で
       <b>チェーン全体</b>が停止する — これが対比の要点。</p>
-      <p><b>比較の見方:</b> 最下段のトレードオフ曲線は前タブ「現行 Gasper」と
-      <u>同一の軸・同一のレンジ</u>。分離モードでは左端の
-      <span style="color:#7c3aed">紫の点</span> (曲線の外) が現在の動作点として光り、
-      結合モードでは曲線上の 1/32 に戻る。レイヤー順 (チェーン → バリデーター層 →
-      投票進捗 → 曲線) も両タブ共通。</p>
+      <p><b>比較の見方:</b> レイヤー順 (チェーン → バリデーター層 → 投票進捗) と数値モデルは
+      「現行 Gasper」タブと共通。分離型 (スロット2秒・TTF 32秒) と結合型 (1/32 で
+      スロット12秒・TTF 768秒) の定量比較は「トレードオフ曲線」タブへ。</p>
       <p><b>色凡例:</b><br>
       <span style="color:#36d399">●</span> 確定済み (Finalized) &nbsp;
       <span style="color:#22d3ee">●</span> 正当化チェックポイント (Justified) &nbsp;
@@ -349,27 +347,6 @@
       this.renderHeader(ctx);
       if (this.decoupled) this.renderDecoupledView(ctx);
       else this.renderCoupledView(ctx);
-      this.renderTradeoffPanel(ctx);
-    },
-
-    tradeoffPanelRect() {
-      const bar = this.decoupled ? this.decoupledLayout().progressBar : this.coupledLayout().progressBar;
-      return {
-        left: LEFT_MARGIN + 10,
-        top: Math.min(bar.y + bar.h + 64, this.height - 90),
-        right: this.width - RIGHT_MARGIN - 10,
-        bottom: this.height - 24,
-      };
-    },
-
-    /** Same panel as the Gasper tab (identical axes/ranges via the shared model).
-        Decoupled mode sits on the purple off-curve point; coupled mode on 1/32. */
-    renderTradeoffPanel(ctx) {
-      const rect = this.tradeoffPanelRect();
-      if (rect.bottom - rect.top < 50 || rect.right - rect.left < 200) return;
-      P2P.decoupledModel.drawPanel(ctx, rect, this.decoupled
-        ? { currentIndex: -1, highlightDecoupled: true }
-        : { currentIndex: P2P.decoupledModel.REFERENCE_FRACTION_INDEX });
     },
 
     renderHeader(ctx) {
