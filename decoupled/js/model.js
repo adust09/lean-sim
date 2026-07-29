@@ -149,6 +149,77 @@
     return Math.round(ratio * (FRACTIONS.length - 1));
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Unified model for the four protocol scenes                        */
+  /* (goldfish / rlmd = chain family, simplex / minimmit = BFT family) */
+  /* ---------------------------------------------------------------- */
+
+  const protocol = {
+    // Chain family: same validator count; Goldfish subsamples a committee,
+    // RLMD-GHOST has everyone vote — that difference IS the protocol.
+    N_CHAIN: 60,
+    CHAIN_COMMITTEE_DIVISOR: 3, // Goldfish committee = n / 3
+
+    // BFT family: one shared node count that fits both quorum formulas exactly:
+    // 16 = 3*5+1 (Simplex tolerates f<=5) = 5*3+1 (Minimmit tolerates f<=3).
+    N_BFT: 16,
+
+    // Shared timing base (seconds) for every protocol scene.
+    DELTA_NET: 0.5, // delta: actual one-way message delay
+    DELTA_BOUND: 1.0, // Delta: conservative bound used by timeouts / phase lengths
+
+    // Shared semantic palette so the same concept has the same color on every tab.
+    palette: {
+      leader: "#f59e0b",
+      byzantine: "#dc2626",
+      honest: "#3a4a63",
+      vote: "#7c3aed",
+      propose: "#2563eb",
+      finalized: "#059669",
+      justified: "#22d3ee",
+      canonical: "#0891b2",
+      fork: "#f87171",
+      expired: "#94a3b8",
+    },
+
+    // One shared range for every Δ slider (BFT scenes additionally clamp Δ >= δ).
+    DELTA_BOUND_MIN: 0.3,
+    DELTA_BOUND_MAX: 2.0,
+    DELTA_BOUND_STEP: 0.1,
+
+    /** Shared phase timeline bar used by the chain-family scenes. */
+    drawPhaseBar(ctx, opts) {
+      const segmentWidth = opts.barWidth / opts.phaseNames.length;
+      for (let i = 0; i < opts.phaseNames.length; i++) {
+        const x = opts.barLeft + i * segmentWidth;
+        const active = i === opts.activeIndex;
+        ctx.fillStyle = active ? "#2563eb22" : "#00000006";
+        ctx.fillRect(x, opts.barTop, segmentWidth - 2, opts.barHeight);
+        const font = active ? "bold 10px ui-monospace,monospace" : "10px ui-monospace,monospace";
+        draw.label(ctx, `${opts.phaseNames[i]} (${opts.phaseTimes[i]})`,
+          x + segmentWidth / 2, opts.barTop + opts.barHeight / 2,
+          active ? colors.accent : colors.textDim, font);
+      }
+      const markerX = opts.barLeft + util.clamp(opts.progress, 0, 1) * opts.barWidth;
+      draw.line(ctx, markerX, opts.barTop - 4, markerX, opts.barTop + opts.barHeight + 4, colors.text, 2);
+      draw.label(ctx, opts.titleLabel, opts.barLeft, opts.barTop - 10, colors.text, "bold 11px ui-monospace,monospace", "left");
+    },
+
+    /** "3.0δ (1.50 秒)" — the shared way every scene reports measured latency. */
+    formatLatency(seconds, deltaNet) {
+      if (!seconds || !isFinite(seconds) || seconds <= 0) return "—";
+      const d = deltaNet || protocol.DELTA_NET;
+      return `${(seconds / d).toFixed(1)}δ (${seconds.toFixed(2)} 秒)`;
+    },
+
+    /** First stats row shared by all four protocol scenes. */
+    classRow(kind) {
+      return kind === "chain"
+        ? { label: "プロトコル分類", value: "可用性レイヤー候補" }
+        : { label: "プロトコル分類", value: "ファイナリティ層候補" };
+    },
+  };
+
   P2P.decoupledModel = {
     TOTAL_VALIDATORS,
     FRACTIONS,
@@ -161,5 +232,6 @@
     committeeSizeForFraction,
     drawPanel,
     hitFractionIndex,
+    protocol,
   };
 })();

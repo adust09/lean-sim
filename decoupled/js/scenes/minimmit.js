@@ -18,6 +18,7 @@
 
 (function registerMinimmit() {
   const { util, draw, colors, ease } = P2P;
+  const { protocol } = P2P.decoupledModel;
 
   const NODE_RADIUS = 15;
   const RING_TOP_MARGIN = 74;
@@ -29,21 +30,28 @@
   const MIN_SEGMENT_WIDTH = 66;
   const MAX_SEGMENT_WIDTH = 220;
   const MAX_KEPT_VIEWS = 14;
-  const SIMPLEX_VIEW_MS = 194;
-  const SIMPLEX_FINALITY_MS = 299;
 
+  // M-vote/amber stays scene-local (no shared "vote" palette concept fits it
+  // exactly); the rest map onto the shared protocol.palette so the same
+  // concept reads as the same color on every BFT-family tab.
   const C_M = "#d97706";
-  const C_L = "#059669";
-  const C_NULLIFY = "#94a3b8";
-  const C_BYZANTINE = "#dc2626";
-  const C_LEADER = "#ca8a04";
-  const C_PROPOSAL = "#2563eb";
+  const C_L = protocol.palette.finalized;
+  const C_NULLIFY = protocol.palette.expired;
+  const C_BYZANTINE = protocol.palette.byzantine;
+  const C_LEADER = protocol.palette.leader;
+  const C_HONEST = protocol.palette.honest;
+  const C_PROPOSAL = protocol.palette.propose;
   const C_GHOST = "#9333ea";
   const C_BAR_TRACK = "#e4e8ee";
 
   function fToN(f) {
     return 5 * f + 1;
   }
+
+  // Happy-path vote arrivals spread over a fraction of delta (network jitter);
+  // capDelta (the timeout bound) only drives the nullify timers, mirroring how
+  // Delta never touches the simplex scene's happy path.
+  const VOTE_SPREAD_OF_DELTA = 0.8;
 
   function computeTiming(honestCount, mThresh, lThresh, deltaMs, capDeltaMs, mode) {
     const baseDelay = 2 * deltaMs;
@@ -53,11 +61,12 @@
     if (mode === "equivocating") {
       return { mAtMs: Infinity, lAtMs: Infinity, nullifyAtMs: baseDelay + 1.6 * capDeltaMs };
     }
+    const spreadMs = VOTE_SPREAD_OF_DELTA * deltaMs;
     const mFraction = util.clamp(mThresh / honestCount, 0, 1);
     const lFraction = util.clamp(lThresh / honestCount, 0, 1);
     return {
-      mAtMs: baseDelay + mFraction * capDeltaMs,
-      lAtMs: baseDelay + lFraction * capDeltaMs,
+      mAtMs: baseDelay + mFraction * spreadMs,
+      lAtMs: baseDelay + lFraction * spreadMs,
       nullifyAtMs: Infinity,
     };
   }
@@ -85,8 +94,12 @@
       80% を下回ると deadlock（誰も確定できない）の可能性が生まれる。</p>
       <p>Lean Consensus のファイナリティ層候補として、活動的正直ノードが2f+1以上
       オンラインな限り継続する <b>Live-Minimmit</b> が検討されている。</p>
+      <p><b>比較:</b> Simplex と同じ n=16 リング・同じ δ/Δ 設定で比較できる。
+      こちらは耐性を 1/5 (f≤3) に下げる代わりに2ラウンド確定・スローパス無し。
+      Simplex は耐性 1/3 (f≤5) で3ラウンド。チェーン系 (Goldfish/RLMD) と違い
+      参加率低下で停止する。</p>
       <p><b>色凡例:</b><br>
-      <span style="color:#ca8a04">♛</span> ラウンドロビン・リーダー &nbsp;
+      <span style="color:#f59e0b">♛</span> ラウンドロビン・リーダー &nbsp;
       <span style="color:#dc2626">●</span> Byzantine ノード &nbsp;
       <span style="color:#2563eb">●</span> 提案パーティクル &nbsp;
       <span style="color:#d97706">■</span> M バー/バッジ &nbsp;
@@ -95,8 +108,8 @@
       <span style="color:#9333ea">┅</span> Simplex 比較 (ゴースト)</p>`,
 
     width: 0, height: 0, rng: null,
-    f: 2, n: fToN(2), byzantineCount: 0,
-    deltaMs: 30, capDeltaMs: 100, speedMultiplier: 1, paused: false, showGhostSimplex: false,
+    f: 3, n: fToN(3), byzantineCount: 0,
+    delta: protocol.DELTA_NET, bigDelta: protocol.DELTA_BOUND, speedMultiplier: 1, paused: false, showGhostSimplex: false,
     simClockMs: 0, views: [], leadingViewId: 0, pendingScenario: null, particles: [],
     tally: { totalViewLatencyMs: 0, viewLatencyCount: 0, totalFinalityLatencyMs: 0, finalityLatencyCount: 0, nullifiedCount: 0, finalizedHeight: 0 },
     byzantineSliderWrapper: null,
@@ -144,7 +157,7 @@
       const honestCount = Math.max(1, this.n - this.byzantineCount);
       const mThresh = this.thresholdM();
       const lThresh = this.thresholdL();
-      const timing = computeTiming(honestCount, mThresh, lThresh, this.deltaMs, this.capDeltaMs, mode);
+      const timing = computeTiming(honestCount, mThresh, lThresh, this.delta * 1000, this.bigDelta * 1000, mode);
       const view = {
         id: this.leadingViewId, leaderId, startMs: this.simClockMs,
         honestCount, mThresh, lThresh, timing, mode,
@@ -229,9 +242,19 @@
     currentVoteCount(view) {
       if (!view || view.mode !== "normal") return 0;
       const elapsed = Math.max(0, this.simClockMs - view.startMs);
-      const baseDelay = 2 * this.deltaMs;
-      const windowFraction = util.clamp((elapsed - baseDelay) / this.capDeltaMs, 0, 1);
+      const baseDelay = 2 * this.delta * 1000;
+      const spreadMs = VOTE_SPREAD_OF_DELTA * this.delta * 1000;
+      const windowFraction = util.clamp((elapsed - baseDelay) / spreadMs, 0, 1);
       return Math.round(windowFraction * view.honestCount);
+    },
+
+    /** Average M/L round-trip latency, in seconds, for the shared formatLatency helper. */
+    averageMSeconds() {
+      return this.tally.viewLatencyCount ? this.tally.totalViewLatencyMs / this.tally.viewLatencyCount / 1000 : 0;
+    },
+
+    averageLSeconds() {
+      return this.tally.finalityLatencyCount ? this.tally.totalFinalityLatencyMs / this.tally.finalityLatencyCount / 1000 : 0;
     },
 
     nullifyFraction(view) {
@@ -316,7 +339,7 @@
         const isLeader = front && index === front.leaderId;
         const votedRank = honest.indexOf(index);
         const hasVoted = votedRank >= 0 && votedRank < votedCount;
-        const fill = isByzantine ? C_BYZANTINE : hasVoted ? colors.nodeHasMessage : colors.node;
+        const fill = isByzantine ? C_BYZANTINE : hasVoted ? colors.nodeHasMessage : C_HONEST;
         draw.disc(ctx, pos.x, pos.y, NODE_RADIUS, fill, colors.nodeStroke, 1.5);
         draw.label(ctx, String(index), pos.x, pos.y, "#ffffff", "bold 10px ui-monospace,monospace");
         if (isLeader) draw.label(ctx, "♛", pos.x, pos.y - NODE_RADIUS - 12, C_LEADER, "14px sans-serif");
@@ -391,9 +414,9 @@
 
     renderTimeline(ctx) {
       const timelineY = this.height - TIMELINE_HEIGHT - TIMELINE_BOTTOM_MARGIN;
-      const avgM = this.tally.viewLatencyCount ? Math.round(this.tally.totalViewLatencyMs / this.tally.viewLatencyCount) : 0;
-      const avgL = this.tally.finalityLatencyCount ? Math.round(this.tally.totalFinalityLatencyMs / this.tally.finalityLatencyCount) : 0;
-      draw.label(ctx, `M/Lレース  —  M: 約${avgM || 146}ms相当 / L: 約${avgL || 220}ms相当`,
+      const mLabel = protocol.formatLatency(this.averageMSeconds(), this.delta);
+      const lLabel = protocol.formatLatency(this.averageLSeconds(), this.delta);
+      draw.label(ctx, `M/Lレース  —  M: ${mLabel} / L: ${lLabel}`,
         TIMELINE_LEFT, timelineY - 8, colors.text, "bold 11px ui-monospace,monospace", "left");
 
       let x = TIMELINE_LEFT;
@@ -433,9 +456,14 @@
     renderGhostSimplex(ctx) {
       const ghostY = this.height - TIMELINE_HEIGHT - TIMELINE_BOTTOM_MARGIN - GHOST_HEIGHT + 4;
       const height = GHOST_HEIGHT - 12;
-      const viewWidth = util.clamp(SIMPLEX_VIEW_MS * PIXELS_PER_MS, MIN_SEGMENT_WIDTH, MAX_SEGMENT_WIDTH);
+      // Simplex's own optimistic path, expressed relative to the SAME delta
+      // this scene is currently set to, so the two tabs stay comparable.
+      const deltaMs = this.delta * 1000;
+      const simplexViewMs = 2 * deltaMs;
+      const simplexFinalityMs = 3 * deltaMs;
+      const viewWidth = util.clamp(simplexViewMs * PIXELS_PER_MS, MIN_SEGMENT_WIDTH, MAX_SEGMENT_WIDTH);
       const maxX = this.width - 16;
-      draw.label(ctx, `Simplex比較 (3f+1, 3ラウンド) — view ${SIMPLEX_VIEW_MS}ms / finality ${SIMPLEX_FINALITY_MS}ms相当`,
+      draw.label(ctx, "Simplex参考 (楽観): ビュー2δ / 確定3δ",
         TIMELINE_LEFT, ghostY - 6, C_GHOST, "10px ui-monospace,monospace", "left");
       let x = TIMELINE_LEFT;
       while (x < maxX) {
@@ -444,7 +472,7 @@
         ctx.strokeStyle = C_GHOST + "aa";
         ctx.strokeRect(x, ghostY, viewWidth, height);
         ctx.restore();
-        const lx = x + SIMPLEX_FINALITY_MS * PIXELS_PER_MS;
+        const lx = x + simplexFinalityMs * PIXELS_PER_MS;
         if (lx <= maxX) draw.line(ctx, lx, ghostY - 2, lx, ghostY + height + 2, C_GHOST, 1.5, true);
         x += viewWidth;
       }
@@ -461,17 +489,18 @@
     getStats() {
       const front = this.frontView();
       const finalizing = this.nearestFinalizingView();
-      const avgM = this.tally.viewLatencyCount ? Math.round(this.tally.totalViewLatencyMs / this.tally.viewLatencyCount) : 0;
-      const avgL = this.tally.finalityLatencyCount ? Math.round(this.tally.totalFinalityLatencyMs / this.tally.finalityLatencyCount) : 0;
       return [
+        protocol.classRow("bft"),
+        { label: "規模 / 耐性", value: `n=${this.n} (5f+1)・耐性 f≤${this.f} (<1/5)` },
+        { label: "確定遅延 (実測)", value: protocol.formatLatency(this.averageLSeconds(), this.delta) },
+        { label: "確定遅延 (理論)", value: "2ラウンド (M: 2f+1票で前進 / L: n−f票で確定)" },
+        { label: "閾値", value: `2f+1=${this.thresholdM()} / n−f=${this.thresholdL()}` },
         { label: "ビュー v / リーダー", value: `v${this.leadingViewId} / node ${front ? front.leaderId : "—"}` },
-        { label: "n / f / 閾値", value: `n=${this.n} f=${this.f} (2f+1=${this.thresholdM()}, 4f+1=${this.thresholdL()})` },
         { label: "M進捗（現行ビュー）", value: front && front.mode === "normal" ? `${this.currentVoteCount(front)}/${this.thresholdM()}` : "—（nullify系）" },
+        { label: "平均view遅延 (M)", value: protocol.formatLatency(this.averageMSeconds(), this.delta) },
         { label: "L進捗（直近確定待ち）", value: finalizing ? `${this.currentVoteCount(finalizing)}/${this.thresholdL()} (v${finalizing.id})` : "なし" },
         { label: "確定高さ", value: this.tally.finalizedHeight },
         { label: "nullify回数", value: this.tally.nullifiedCount },
-        { label: "平均view遅延 / 平均finality遅延", value: `${avgM || "—"}ms / ${avgL || "—"}ms` },
-        { label: "vs Simplex (194/299ms)", value: `${avgM || 146}/${avgL || 220}ms` },
       ];
     },
 
@@ -491,8 +520,10 @@
       container.appendChild(paramGroup);
 
       const timingGroup = ui.group("タイミング");
-      timingGroup.appendChild(ui.slider("δ (片道メッセージ遅延, ms)", 10, 80, 5, this.deltaMs, (v) => { this.deltaMs = v; }));
-      timingGroup.appendChild(ui.slider("Δ (投票収集ウィンドウ, ms)", 40, 240, 10, this.capDeltaMs, (v) => { this.capDeltaMs = v; }));
+      timingGroup.appendChild(ui.slider("δ (実測遅延・秒)", 0.2, 1.5, 0.1, this.delta, (v) => { this.delta = v; }));
+      timingGroup.appendChild(ui.slider("Δ (遅延上限・秒)",
+        protocol.DELTA_BOUND_MIN, protocol.DELTA_BOUND_MAX, protocol.DELTA_BOUND_STEP,
+        this.bigDelta, (v) => { this.bigDelta = Math.max(v, this.delta); }));
       timingGroup.appendChild(ui.slider("速度", 0.25, 8, 0.25, this.speedMultiplier, (v) => { this.speedMultiplier = v; }));
       container.appendChild(timingGroup);
 

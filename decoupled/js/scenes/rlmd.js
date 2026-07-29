@@ -24,37 +24,40 @@
 
 (function registerRlmd() {
   const { util, draw, colors } = P2P;
+  const { protocol } = P2P.decoupledModel;
+  const { palette } = protocol;
 
   const ETA_VALUES = [1, 2, 4, 8, 32, Infinity];
   const ETA_LABELS = ["1 (Goldfish相当)", "2", "4", "8", "32", "∞ (LMD-GHOST)"];
   const DEFAULT_ETA_INDEX = 3; // eta = 8
 
   const PHASE_NAMES = ["提案", "投票", "マージ"];
-  const PHASE_DURATION = 0.9; // seconds per phase (slot = 3 phases ~= 3*Delta)
+  const PHASE_TIMES = ["0", "Δ", "2Δ"]; // start time of each phase within the slot
+  const DELTA_MIN = P2P.decoupledModel.DELTA_BOUND_MIN;
+  const DELTA_MAX = P2P.decoupledModel.DELTA_BOUND_MAX;
+  const DELTA_STEP = P2P.decoupledModel.DELTA_BOUND_STEP;
   // History window kept in memory; must exceed the largest finite eta (32)
   // plus the longest async-scenario span so pruning never drops a live vote target.
   const PRUNE_KEEP_SLOTS = 48;
 
   const BLOCK_RADIUS = 14;
   const SLOT_COLUMN_WIDTH = 64;
-  const TREE_TOP_MARGIN = 56;
   const TREE_LEFT_MARGIN = 46;
   const LEGEND_WIDTH = 180;
-  const LEDGER_HEIGHT = 96;
+  // Chain-family layout grammar (see goldfish.js): validator layer on top,
+  // phase timeline bar below it, slot-column block tree below that.
+  const LEDGER_TOP = 8, LEDGER_HEIGHT = 96;
+  const PHASE_BAR_GAP = 10, PHASE_BAR_HEIGHT = 26;
+  const TREE_LABEL_GAP = 34; // room for the slot-number row above the tree
   const BANNER_HEIGHT = 32;
 
-  const C_CANONICAL = "#2563eb";
-  const C_FORK = "#f87171";
-  const C_BLOCK_DEFAULT = "#94a3b8";
-  const C_GENESIS = "#36d399";
-  const C_HONEST_VOTE = "#2563eb";
-  const C_ADV_VOTE = "#dc2626";
-  const C_EXPIRED = "#cbd5e1";
-  const C_SLEEP = "#9ca3af";
-  const C_EXPLOIT = "#dc2626";
-  const C_BANNER_OK = "#059669";
-  const C_BANNER_BAD = "#dc2626";
-  const C_BANNER_NEUTRAL = "#5c6a80";
+  const C_CANONICAL = palette.canonical, C_FORK = palette.fork;
+  const C_BLOCK_DEFAULT = "#94a3b8", C_GENESIS = palette.finalized;
+  const C_HONEST_VOTE = palette.propose, C_ADV_VOTE = palette.byzantine;
+  const C_EXPIRED = palette.expired;
+  const C_SLEEP = "#9ca3af"; // dim grey for sleeping validators
+  const C_EXPLOIT = palette.byzantine;
+  const C_BANNER_OK = "#059669", C_BANNER_BAD = "#dc2626", C_BANNER_NEUTRAL = "#5c6a80";
 
   function visibleSlotCount(width) {
     return Math.max(3, Math.floor((width - TREE_LEFT_MARGIN - LEGEND_WIDTH) / SLOT_COLUMN_WIDTH));
@@ -84,11 +87,14 @@
       長くなる（<b>τ&lt;η の罠</b>）。LMD-GHOST は非同期耐性満点だが動的可用性ゼロ、
       Goldfish は動的可用性満点だが非同期耐性ゼロ、RLMD-GHOST は η でその中間を
       チューニングできる。</p>
-      <p><b>下段の投票台帳:</b> validator 1人につき1セル。色が濃いほど新しい票、
+      <p><b>上部の投票台帳:</b> validator 1人につき1セル。色が濃いほど新しい票、
       薄いほど古い票。ハッチ柄＝η失効済み（フォーク選択に数えられない）。
       灰色＝スリープ中、赤枠＝悪用された票、×＝equivocator として除外。</p>
       <p><b>位置づけ:</b> Lean Consensus の3層構想では <b>ChMaj</b>（安定化ガジェット）の
       候補で、Majorum の近縁にあたる。</p>
+      <p><b>比較:</b> Goldfish（委員会+1スロット失効）の非同期脆弱性を、全員投票+η失効で
+      埋める安定化ガジェット候補。ηを上げるほど非同期に強く、動的可用性は弱くなる。
+      BFT系（Simplex/Minimmit）と違い参加率が下がっても止まらない。</p>
       <p><b>操作:</b> η スライダーで期限窓を変え、「非同期を発生させる」や
       「スリープさせる」→「この票を悪用させる」でηごとの挙動の違いを比較できる。</p>
       <p><b>色凡例:</b><br>
@@ -100,7 +106,7 @@
 
     width: 0, height: 0, rng: null,
 
-    n: 40, etaIndex: DEFAULT_ETA_INDEX, adversaryFraction: 0.2,
+    n: protocol.N_CHAIN, etaIndex: DEFAULT_ETA_INDEX, adversaryFraction: 0.2, deltaBound: protocol.DELTA_BOUND,
     validators: [],
     blocks: [], nextBlockId: 0, blockIndex: null, rootId: 0,
     currentSlot: 0, phase: 0, phaseElapsed: 0,
@@ -169,6 +175,10 @@
       this.applyAdversaryFraction();
     },
 
+    setDelta(seconds) {
+      this.deltaBound = util.clamp(seconds, DELTA_MIN, DELTA_MAX);
+    },
+
     applyAdversaryFraction() {
       const adversaryCount = Math.round(this.n * this.adversaryFraction);
       for (const v of this.validators) v.isAdversary = v.id < adversaryCount;
@@ -194,8 +204,8 @@
       if (this.isPaused) return;
       this.phaseElapsed += dt * this.speed;
       let guard = 0;
-      while (this.phaseElapsed >= PHASE_DURATION && guard < 10) {
-        this.phaseElapsed -= PHASE_DURATION;
+      while (this.phaseElapsed >= this.deltaBound && guard < 10) {
+        this.phaseElapsed -= this.deltaBound;
         this.advancePhase();
         guard++;
       }
@@ -439,8 +449,9 @@
 
     /* --------------------------- layout --------------------------- */
 
-    treeAreaTop() { return TREE_TOP_MARGIN; },
-    treeAreaBottom() { return this.height - LEDGER_HEIGHT - BANNER_HEIGHT - 8; },
+    phaseBarTop() { return LEDGER_TOP + LEDGER_HEIGHT + PHASE_BAR_GAP; },
+    treeAreaTop() { return this.phaseBarTop() + PHASE_BAR_HEIGHT + TREE_LABEL_GAP; },
+    treeAreaBottom() { return this.height - BANNER_HEIGHT - 8; },
     treeAreaHeight() { return Math.max(1, this.treeAreaBottom() - this.treeAreaTop()); },
 
     slotToPixelX(slot) {
@@ -473,27 +484,30 @@
 
     render(ctx) {
       draw.clear(ctx, this.width, this.height);
+      this.renderLedger(ctx);
       this.renderPhaseBar(ctx);
       this.renderSlotColumns(ctx);
       this.renderBlockEdges(ctx);
       this.renderBlocks(ctx);
       this.renderSlotLabels(ctx);
       this.renderLegend(ctx);
-      this.renderLedger(ctx);
       this.renderBanner(ctx);
     },
 
     renderPhaseBar(ctx) {
-      const y = 16;
-      const labelText = `スロット ${this.currentSlot} ・ フェーズ: ${PHASE_NAMES[this.phase]} (${this.phase + 1}/3)`;
-      draw.label(ctx, labelText, TREE_LEFT_MARGIN, y, colors.text, "bold 12px ui-monospace,monospace", "left");
-      const dotStartX = this.width - LEGEND_WIDTH - 96;
-      for (let i = 0; i < 3; i++) {
-        const isActive = i === this.phase;
-        draw.disc(ctx, dotStartX + i * 24, y - 4, isActive ? 5 : 3.5, isActive ? colors.accent : colors.grid, null);
-        draw.label(ctx, PHASE_NAMES[i], dotStartX + i * 24, y + 10,
-          isActive ? colors.accent : colors.textDim, "9px ui-monospace,monospace");
-      }
+      const slotDuration = this.deltaBound * 3;
+      const elapsedInSlot = this.phase * this.deltaBound + this.phaseElapsed;
+      protocol.drawPhaseBar(ctx, {
+        barLeft: TREE_LEFT_MARGIN,
+        barTop: this.phaseBarTop(),
+        barWidth: this.width - TREE_LEFT_MARGIN - LEGEND_WIDTH - 8,
+        barHeight: PHASE_BAR_HEIGHT,
+        phaseNames: PHASE_NAMES,
+        phaseTimes: PHASE_TIMES,
+        activeIndex: this.phase,
+        progress: elapsedInSlot / slotDuration,
+        titleLabel: `スロット ${this.currentSlot} ・ Δ=${this.deltaBound.toFixed(1)}秒 (1スロット=${slotDuration.toFixed(1)}秒)`,
+      });
     },
 
     renderSlotColumns(ctx) {
@@ -589,10 +603,10 @@
     },
 
     renderLedger(ctx) {
-      const top = this.height - LEDGER_HEIGHT - BANNER_HEIGHT;
+      const top = LEDGER_TOP;
       const left = TREE_LEFT_MARGIN - 20;
       const right = this.width - 16;
-      draw.label(ctx, "投票台帳（セル色の濃さ=age、ハッチ=η失効）", left, top + 4,
+      draw.label(ctx, `投票台帳（validator ${this.n}人・セル色の濃さ=age、ハッチ=η失効）`, left, top + 4,
         colors.textDim, "10px ui-monospace,monospace", "left");
       const gridTop = top + 16;
       const gridHeight = LEDGER_HEIGHT - 20;
@@ -695,10 +709,14 @@
         const invalid = v.isEquivocator || (eta !== Infinity && age >= eta);
         if (invalid) invalidVotes++; else validVotes++;
       }
+      const slotDuration = 3 * this.deltaBound;
       return [
+        protocol.classRow("chain"),
+        { label: "規模 / 耐性", value: `n=${this.n}・全員が毎スロット投票・耐性 <1/2 (η-sleepy)` },
+        { label: "確認遅延 (楽観)", value: `1スロット = 3Δ (${slotDuration.toFixed(1)} 秒)` },
+        { label: "非同期耐性", value: `η−1 = ${eta === Infinity ? "∞" : eta - 1} スロット` },
         { label: "η (期限窓)", value: this.etaLabel() },
         { label: "スロット / フェーズ", value: `${this.currentSlot} / ${PHASE_NAMES[this.phase]}` },
-        { label: "総validator数", value: this.n },
         { label: "スリープ中", value: sleeping },
         { label: "無効票 (失効+equiv) / 有効票", value: `${invalidVotes} / ${validVotes}` },
         { label: "reorg回数", value: this.reorgCount },
@@ -722,6 +740,9 @@
     buildParamControls(container, ui) {
       const paramGroup = ui.group("パラメータ");
       paramGroup.appendChild(ui.slider("validator数 n", 8, 80, 4, this.n, (v) => this.setValidatorCount(v)));
+      paramGroup.appendChild(
+        ui.slider("Δ (遅延上限・秒)", DELTA_MIN, DELTA_MAX, DELTA_STEP, this.deltaBound, (v) => this.setDelta(v)),
+      );
 
       const etaReadout = document.createElement("div");
       etaReadout.style.fontSize = "11px";

@@ -17,32 +17,35 @@
 
 (function registerSimplex() {
   const { util, draw, colors, ease } = P2P;
+  const { protocol } = P2P.decoupledModel;
 
-  const RING_MARGIN_TOP = 46;
-  const RING_RADIUS_FRACTION = 0.30;
+  const RING_TOP_MARGIN = 46;
   const NODE_RADIUS = 15;
   const CHAIN_STRIP_HEIGHT = 64;
   const QUORUM_BAR_HEIGHT = 14;
+  const QUORUM_BAR_ROW_GAP = 38;
   const MAX_VOTE_PARTICLES = 60;
   const MAX_CHAIN_ENTRIES = 64;
+  const NODE_COUNT_STEPS = [4, 7, 10, 13, 16];
 
-  const C_HONEST = "#3a4a63";
-  const C_BYZANTINE = "#dc2626";
-  const C_LEADER_RING = "#f59e0b";
-  const C_PROPOSE = "#2563eb";
-  const C_VOTE = "#7c3aed";
-  const C_DUMMY = "#94a3b8";
-  const C_FINALIZED = "#059669";
+  const C_HONEST = protocol.palette.honest;
+  const C_BYZANTINE = protocol.palette.byzantine;
+  const C_LEADER_RING = protocol.palette.leader;
+  const C_PROPOSE = protocol.palette.propose;
+  const C_VOTE = protocol.palette.vote;
+  const C_DUMMY = protocol.palette.expired;
+  const C_FINALIZED = protocol.palette.finalized;
   const C_TIMER_ARC = "#f97316";
-  const C_QUORUM_VOTE = "#7c3aed";
-  const C_QUORUM_FINALIZE = "#059669";
+  const C_QUORUM_VOTE = protocol.palette.vote;
+  const C_QUORUM_FINALIZE = protocol.palette.finalized;
 
   /** Deterministic hash-like leader selection: h -> pseudo-random index mod n. */
   function leaderForIteration(h, n) {
     let x = (h * 2654435761 + 0x9e3779b9) >>> 0;
     x ^= x >>> 16;
     x = Math.imul(x, 0x85ebca6b) >>> 0;
-    x ^= x >>> 13;
+    // The XOR yields a signed 32-bit value in JS; force unsigned before the mod.
+    x = (x ^ (x >>> 13)) >>> 0;
     return x % n;
   }
 
@@ -73,13 +76,17 @@
       不良リーダーのイテレーションは 3Δ+δ でスキップされる。</p>
       <p>Ethereum のファイナリティ層候補の一つ。Lean Consensus 計画では
       liveness を優先した Live-Simplex 系の変種が検討されている。</p>
+      <p><b>比較:</b> Minimmit と同じ n=16 リングで比較できる。こちらは古典的な
+      3f+1 (耐性1/3、n=16でf≤5) で3ラウンド確定。Minimmit は耐性を 1/5 (f≤3) に
+      下げる代わりに2ラウンド確定。チェーン系 (Goldfish/RLMD) と違い、参加が 2/3
+      を切ると停止する。</p>
       <p><b>操作:</b>「リーダーを沈黙させる」を押すと現イテレーションのリーダーが
       提案を送らず、全ノードのタイマーが発火して ⊥ 経路に入る様子が見られる。</p>`,
 
     width: 0, height: 0, rng: null,
 
-    nodeCount: 10, byzantineCount: 1, byzantineIds: [],
-    delta: 0.5, bigDelta: 0.8,
+    nodeCount: protocol.N_BFT, byzantineCount: 1, byzantineIds: [],
+    delta: protocol.DELTA_NET, bigDelta: protocol.DELTA_BOUND,
 
     iteration: 0, phase: "propose", phaseElapsed: 0,
     leaderId: 0, leaderSilenced: false,
@@ -226,6 +233,8 @@
     },
 
     tryVoting() {
+      // Votes take one message leg (delta) to propagate before a quorum can form.
+      if (this.phaseElapsed < this.delta) return;
       const threshold = this.quorumThreshold();
       if (this.votes.length >= threshold && !this.notarized) {
         this.notarized = true;
@@ -250,6 +259,8 @@
     },
 
     tryFinalizePhase() {
+      // Finalize messages also take one leg — the happy path lands at 3 delta total.
+      if (this.phaseElapsed < this.delta) return;
       const threshold = this.quorumThreshold();
       if (this.finalizeVotes.length >= threshold) {
         this.finalizeIteration();
@@ -306,22 +317,29 @@
       this.particles = survivors;
     },
 
+    // BFT-family layout: node ring on the LEFT, mirroring minimmit.js's arrangement.
+    ringGeometry() {
+      const cx = Math.min(this.width * 0.28, 240);
+      const availableHeight = this.height - CHAIN_STRIP_HEIGHT - RING_TOP_MARGIN;
+      const cy = RING_TOP_MARGIN + Math.max(80, availableHeight) / 2;
+      // Cap the radius by cx so the ring can never clip past the left canvas edge.
+      const radius = Math.max(64, Math.min(availableHeight / 2 - 12, cx - 24));
+      return { x: cx, y: cy, radius };
+    },
+
     ringCenter() {
-      return {
-        x: this.width / 2,
-        y: RING_MARGIN_TOP + Math.min(this.width, this.height - CHAIN_STRIP_HEIGHT) * RING_RADIUS_FRACTION,
-      };
+      const { x, y } = this.ringGeometry();
+      return { x, y };
     },
 
     ringRadius() {
-      return Math.min(this.width, this.height - CHAIN_STRIP_HEIGHT - RING_MARGIN_TOP * 2) * RING_RADIUS_FRACTION;
+      return this.ringGeometry().radius;
     },
 
     nodePosition(nodeId) {
-      const center = this.ringCenter();
-      const radius = this.ringRadius();
+      const { x, y, radius } = this.ringGeometry();
       const angle = (Math.PI * 2 * nodeId) / this.nodeCount - Math.PI / 2;
-      return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
+      return { x: x + radius * Math.cos(angle), y: y + radius * Math.sin(angle) };
     },
 
     render(ctx) {
@@ -382,16 +400,17 @@
 
     renderQuorumBars(ctx) {
       const threshold = this.quorumThreshold();
-      const barX = 24;
-      const barWidth = Math.min(220, (this.width - barX * 2 - 24) / 2);
-      const rowGap = QUORUM_BAR_HEIGHT + 24;
-      const row2Y = this.height - CHAIN_STRIP_HEIGHT - 40;
-      const row1Y = row2Y - rowGap;
+      const ring = this.ringGeometry();
+      const barX = ring.x + ring.radius + 64;
+      const barWidth = Math.max(110, this.width - barX - 24);
+      const row1Y = RING_TOP_MARGIN + 6;
+      const row2Y = row1Y + QUORUM_BAR_ROW_GAP;
+      const row3Y = row2Y + QUORUM_BAR_ROW_GAP;
       this.renderOneQuorumBar(ctx, barX, row1Y,
         barWidth, "投票 (vote)", this.votes.length, threshold, C_QUORUM_VOTE);
       this.renderOneQuorumBar(ctx, barX, row2Y,
         barWidth, "確定 (finalize)", this.finalizeVotes.length, threshold, C_QUORUM_FINALIZE);
-      this.renderOneQuorumBar(ctx, barX + barWidth + 24, row1Y,
+      this.renderOneQuorumBar(ctx, barX, row3Y,
         barWidth, "⊥ ダミー投票", this.dummyVotes.length, threshold, C_DUMMY);
     },
 
@@ -437,27 +456,27 @@
         skipped: "スキップ / ダミー正当化",
       };
       const text = `イテレーション h=${this.iteration}　フェーズ: ${phaseNames[this.phase] || this.phase}`;
-      draw.label(ctx, text, this.width / 2, 20, colors.text, "bold 12px ui-monospace,monospace");
+      draw.label(ctx, text, 16, 20, colors.text, "bold 12px ui-monospace,monospace", "left");
     },
 
     onMouse() {},
 
-    averageLatencyInDelta() {
-      if (!this.latencyCount) return 0;
-      return this.latencySum / this.latencyCount / this.delta;
-    },
-
     getStats() {
       const threshold = this.quorumThreshold();
       const finalizedHeight = this.lastFinalizedHeight === null ? "—" : this.lastFinalizedHeight;
+      const avgLatencySeconds = this.latencyCount ? this.latencySum / this.latencyCount : 0;
+      const n = this.nodeCount;
       return [
+        protocol.classRow("bft"),
+        { label: "規模 / 耐性", value: `n=${n} (3f+1)・耐性 f≤${Math.floor((n - 1) / 3)} (<1/3)` },
+        { label: "確定遅延 (実測)", value: protocol.formatLatency(avgLatencySeconds, this.delta) },
+        { label: "確定遅延 (理論)", value: `楽観 3δ (${(3 * this.delta).toFixed(1)} 秒) / 不良リーダー時 +3Δ` },
         { label: "イテレーション h", value: this.iteration },
         { label: "リーダー", value: `#${this.leaderId}${this.isByzantine(this.leaderId) ? " (Byzantine)" : ""}` },
         { label: "投票 (quorum)", value: `${this.votes.length}/${threshold}` },
         { label: "確定票 (quorum)", value: `${this.finalizeVotes.length}/${threshold}` },
         { label: "確定済み高さ", value: finalizedHeight },
         { label: "スキップ (⊥) 回数", value: this.skippedCount },
-        { label: "平均ファイナリティ遅延", value: `${this.averageLatencyInDelta().toFixed(2)} δ (楽観参考値: 3δ)` },
       ];
     },
 
@@ -466,8 +485,9 @@
 
       const networkGroup = ui.group("ネットワーク");
       networkGroup.appendChild(
-        ui.slider("ノード数 n", 4, 13, 1, this.nodeCount, (v) => {
-          this.nodeCount = [4, 7, 10, 13].reduce((best, c) => (Math.abs(c - v) < Math.abs(best - v) ? c : best), 10);
+        ui.slider("ノード数 n", 4, 16, 1, this.nodeCount, (v) => {
+          this.nodeCount = NODE_COUNT_STEPS.reduce(
+            (best, c) => (Math.abs(c - v) < Math.abs(best - v) ? c : best), protocol.N_BFT);
           this.byzantineCount = Math.min(this.byzantineCount, Math.floor((this.nodeCount - 1) / 3));
           this.resetSimulation();
         }),
@@ -482,10 +502,12 @@
 
       const timingGroup = ui.group("タイミング");
       timingGroup.appendChild(
-        ui.slider("δ (メッセージ遅延・秒)", 0.2, 1.5, 0.1, this.delta, (v) => { this.delta = v; }),
+        ui.slider("δ (実測遅延・秒)", 0.2, 1.5, 0.1, this.delta, (v) => { this.delta = v; }),
       );
       timingGroup.appendChild(
-        ui.slider("Δ (タイムアウト境界・秒)", 0.2, 2.0, 0.1, this.bigDelta, (v) => {
+        ui.slider("Δ (遅延上限・秒)",
+          protocol.DELTA_BOUND_MIN, protocol.DELTA_BOUND_MAX, protocol.DELTA_BOUND_STEP,
+          this.bigDelta, (v) => {
           this.bigDelta = Math.max(v, this.delta);
         }),
       );

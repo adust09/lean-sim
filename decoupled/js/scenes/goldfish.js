@@ -18,6 +18,7 @@
 
 (function registerGoldfish() {
   const { util, draw, colors, ease } = P2P;
+  const { protocol } = P2P.decoupledModel;
 
   const BLOCK_RADIUS = 15;
   const SLOT_COLUMN_WIDTH = 92;
@@ -33,20 +34,20 @@
   const PHASE_NAMES = ["提案", "投票", "高速確認", "凍結"];
   const PHASE_TIMES = ["0", "Δ", "2Δ", "3Δ"];
 
-  const C_COMMITTEE = "#2563eb";
+  const C_COMMITTEE = protocol.palette.propose;
   const C_NONCOMMITTEE = "#cbd5e1";
-  const C_PROPOSER = "#f59e0b";
-  const C_ADVERSARY_RING = "#dc2626";
-  const C_VOTE_FRESH = "#059669";
-  const C_VOTE_PREV = "#2563eb";
-  const C_VOTE_EXPIRED = "#94a3b8";
-  const C_FORK = "#f87171";
-  const C_CANONICAL = "#0891b2";
-  const C_FASTCONFIRM = "#7c3aed";
+  const C_PROPOSER = protocol.palette.leader;
+  const C_ADVERSARY_RING = protocol.palette.byzantine;
+  const C_VOTE_FRESH = protocol.palette.finalized;
+  const C_VOTE_PREV = protocol.palette.propose;
+  const C_VOTE_EXPIRED = protocol.palette.expired;
+  const C_FORK = protocol.palette.fork;
+  const C_CANONICAL = protocol.palette.canonical;
+  const C_FASTCONFIRM = protocol.palette.vote;
   const C_KAPPA_ZONE = "#a78bfa26";
-  const C_WARNING = "#dc2626";
-  const C_BLOCK_DEFAULT = "#3a4a63";
-  const C_DRIFT = "#94a3b8";
+  const C_WARNING = protocol.palette.byzantine;
+  const C_BLOCK_DEFAULT = protocol.palette.honest;
+  const C_DRIFT = protocol.palette.expired;
 
   function visibleSlotCount(width) {
     return Math.max(3, Math.floor((width - TREE_LEFT_MARGIN - LEGEND_WIDTH) / SLOT_COLUMN_WIDTH));
@@ -70,39 +71,21 @@
     id: "goldfish",
     title: "Goldfish（可用性レイヤー候補）",
     descriptionHTML: `
-      <p><b>Goldfish</b>（eprint 2022/1171）は3層構成 (ChFast/ChMaj/ChFin) のうち
-      「可用性レイヤー」候補。スロットは4フェーズ:</p>
+      <p><b>Goldfish</b>（eprint 2022/1171）は3層構成 (ChFast/ChMaj/ChFin) のうち「可用性レイヤー」候補。スロットは4フェーズ:</p>
       <ul>
-        <li><span style="color:#2563eb">提案</span> (0): 提案者が前スロット票で
-        GHOST-Eph を実行しヘッドを決定、自分のビュー(既知の票集合)を添えてブロックを提案。</li>
-        <li><span style="color:#2563eb">投票</span> (Δ): 委員会は提案者のビューを
-        マージ(view-merge)してから投票。honest な提案者のビューは全 honest ビューの
-        superset になるため、全 honest 投票者が同じブロックに投票する
-        (= リオルグ耐性の根拠)。</li>
-        <li><span style="color:#7c3aed">高速確認</span> (2Δ): 委員会の3/4以上の票を
-        集めたブロックに <b>FC</b> バッジを付与。</li>
-        <li><span style="color:#94a3b8">凍結</span> (3Δ): ビューを凍結。以後の
-        直接投票は無視。</li>
+        <li><span style="color:#2563eb">提案</span> (0): 提案者が前スロット票で GHOST-Eph を実行しヘッドを決定、自分のビュー(既知の票集合)を添えてブロックを提案。</li>
+        <li><span style="color:#2563eb">投票</span> (Δ): 委員会は提案者のビューをマージ(view-merge)してから投票。honest な提案者のビューは全 honest ビューの superset になるため、全 honest 投票者が同じブロックに投票する (= リオルグ耐性の根拠)。</li>
+        <li><span style="color:#7c3aed">高速確認</span> (2Δ): 委員会の3/4以上の票を集めたブロックに <b>FC</b> バッジを付与。</li>
+        <li><span style="color:#94a3b8">凍結</span> (3Δ): ビューを凍結。以後の直接投票は無視。</li>
       </ul>
-      <p><b>票の期限切れ:</b> フォーク選択(GHOST-Eph)は<u>直前スロットの票のみ</u>を
-      数える。1スロットより古い票は<span style="color:#94a3b8">灰色</span>化し
-      重みに一切寄与しない — これが ex-ante リオルグ/avalanche 攻撃や
-      balancing 攻撃を防ぐ。</p>
-      <p><b>弱点:</b> 票が「今」しか数えられないため、<b>1スロットの非同期</b>で
-      honest 票が届かないと、その隙にアドバーサリーのフォークが勝ち、
-      <span style="color:#dc2626">κ-深さ確定済みプレフィックス</span>すら覆る
-      深いリオルグが起きうる。これを補うのが次タブの RLMD-GHOST
-      (η スライダで LMD-GHOST ⟷ Goldfish を連続的に補間)。</p>
-      <p><b>色凡例:</b> キャンバス右上の凡例参照
-      (<span style="color:#2563eb">●</span>委員会 /
-      <span style="color:#f59e0b">★</span>提案者 /
-      <span style="color:#94a3b8">●</span>期限切れ票 /
-      <span style="color:#0891b2">■</span>正規チェーン /
-      <span style="color:#7c3aed">FC</span>高速確認済み)</p>`,
+      <p><b>票の期限切れ:</b> フォーク選択(GHOST-Eph)は<u>直前スロットの票のみ</u>を数える。1スロットより古い票は<span style="color:#94a3b8">灰色</span>化し重みに一切寄与しない — これが ex-ante リオルグ/avalanche 攻撃や balancing 攻撃を防ぐ。</p>
+      <p><b>弱点:</b> 票が「今」しか数えられないため、<b>1スロットの非同期</b>で honest 票が届かないと、その隙にアドバーサリーのフォークが勝ち、<span style="color:#dc2626">κ-深さ確定済みプレフィックス</span>すら覆る深いリオルグが起きうる。これを補うのが次タブの RLMD-GHOST (η スライダで LMD-GHOST ⟷ Goldfish を連続的に補間)。</p>
+      <p><b>比較:</b> 委員会サブサンプリング+票の1スロット失効で動的可用性を最適化するが非同期1スロットで崩れる — その穴を埋めるのが次タブの RLMD-GHOST (全員投票+η失効)。BFT系 (Simplex/Minimmit) とは役割が異なり、こちらは止まらないチェーンを作る層。</p>
+      <p><b>色凡例:</b> キャンバス右上の凡例参照 (<span style="color:#2563eb">●</span>委員会 / <span style="color:#f59e0b">★</span>提案者 / <span style="color:#94a3b8">●</span>期限切れ票 / <span style="color:#0891b2">■</span>正規チェーン / <span style="color:#7c3aed">FC</span>高速確認済み)</p>`,
 
     width: 0, height: 0, rng: null,
-    n: 60, kappa: 4, adversaryFraction: 20,
-    slotDuration: 4, slotTime: 0, phaseIndex: -1, paused: false, speed: 1,
+    n: protocol.N_CHAIN, kappa: 4, adversaryFraction: 20,
+    deltaBound: protocol.DELTA_BOUND, slotTime: 0, phaseIndex: -1, paused: false, speed: 1,
     blocks: [], votes: [], nextBlockId: 0, nextVoteId: 0,
     anchorId: 0, canonicalHeadId: 0,
     currentSlot: 1, scrollSlotOffset: 0,
@@ -236,10 +219,12 @@
 
     /* ---------------------------- slot machinery ---------------------------- */
 
-    phaseLength() { return this.slotDuration / 4; },
+    // Slot = 4 phases of Delta each: propose 0 / vote Delta / fast-confirm 2*Delta / freeze 3*Delta.
+    slotDuration() { return 4 * this.deltaBound; },
+    phaseLength() { return this.slotDuration() / 4; },
 
-    advanceTime(delta) {
-      this.slotTime += delta;
+    advanceTime(dt) {
+      this.slotTime += dt;
       for (let guard = 0; guard < 64; guard++) {
         const phaseLength = this.phaseLength();
         const phaseIdx = Math.min(3, Math.floor(this.slotTime / phaseLength));
@@ -247,9 +232,9 @@
           this.phaseIndex = phaseIdx;
           this.onPhaseEnter(phaseIdx);
         }
-        if (this.slotTime >= this.slotDuration) {
+        if (this.slotTime >= this.slotDuration()) {
           this.finalizeSlot();
-          this.slotTime -= this.slotDuration;
+          this.slotTime -= this.slotDuration();
           this.currentSlot++;
           this.phaseIndex = -1;
           continue;
@@ -265,7 +250,7 @@
     },
 
     selectCommittee() {
-      const committeeSize = Math.max(1, Math.round(this.n / 3));
+      const committeeSize = Math.max(1, Math.round(this.n / protocol.CHAIN_COMMITTEE_DIVISOR));
       const priorities = [];
       for (let i = 0; i < this.n; i++) priorities.push({ id: i, p: this.rng() });
       priorities.sort((a, b) => a.p - b.p);
@@ -543,22 +528,17 @@
     },
 
     renderPhaseBar(ctx) {
-      const barTop = this.phaseBarTop();
-      const barLeft = TREE_LEFT_MARGIN;
-      const barWidth = this.width - TREE_LEFT_MARGIN - LEGEND_WIDTH - 8;
-      const segmentWidth = barWidth / 4;
-      for (let i = 0; i < 4; i++) {
-        const x = barLeft + i * segmentWidth;
-        const active = i === this.phaseIndex;
-        ctx.fillStyle = active ? "#2563eb22" : "#00000006";
-        ctx.fillRect(x, barTop, segmentWidth - 2, PHASE_BAR_HEIGHT);
-        const font = active ? "bold 10px ui-monospace,monospace" : "10px ui-monospace,monospace";
-        draw.label(ctx, `${PHASE_NAMES[i]} (${PHASE_TIMES[i]})`, x + segmentWidth / 2, barTop + PHASE_BAR_HEIGHT / 2, active ? colors.accent : colors.textDim, font);
-      }
-      const progress = util.clamp(this.slotTime / this.slotDuration, 0, 1);
-      const markerX = barLeft + progress * barWidth;
-      draw.line(ctx, markerX, barTop - 4, markerX, barTop + PHASE_BAR_HEIGHT + 4, colors.text, 2);
-      draw.label(ctx, `スロット ${this.currentSlot}`, barLeft, barTop - 10, colors.text, "bold 11px ui-monospace,monospace", "left");
+      protocol.drawPhaseBar(ctx, {
+        barLeft: TREE_LEFT_MARGIN,
+        barTop: this.phaseBarTop(),
+        barWidth: this.width - TREE_LEFT_MARGIN - LEGEND_WIDTH - 8,
+        barHeight: PHASE_BAR_HEIGHT,
+        phaseNames: PHASE_NAMES,
+        phaseTimes: PHASE_TIMES,
+        activeIndex: this.phaseIndex,
+        progress: this.slotTime / this.slotDuration(),
+        titleLabel: `スロット ${this.currentSlot}`,
+      });
     },
 
     renderKappaZone(ctx) {
@@ -757,13 +737,16 @@
 
     getStats() {
       const phaseLabel = this.phaseIndex >= 0 ? PHASE_NAMES[this.phaseIndex] : "—";
+      const committeeSize = this.committee.length || Math.round(this.n / protocol.CHAIN_COMMITTEE_DIVISOR);
       return [
+        protocol.classRow("chain"),
+        { label: "規模 / 耐性", value: `n=${this.n}・委員会 ~${committeeSize}/スロット・耐性 <1/2 (同期時)` },
+        { label: "確認遅延 (高速)", value: `1スロット = 4Δ (${this.slotDuration().toFixed(1)} 秒)` },
+        { label: "確認遅延 (κ-deep)", value: `${this.kappa}スロット (${(this.kappa * this.slotDuration()).toFixed(0)} 秒)` },
         { label: "スロット", value: this.currentSlot },
         { label: "フェーズ", value: phaseLabel },
-        { label: "委員会サイズ", value: this.committee.length },
         { label: "提案者ID", value: this.proposerId !== null ? `V${this.proposerId}` : "—" },
         { label: "高速確認済み数", value: this.fastConfirmedCount },
-        { label: "κ-深さ", value: this.kappa },
         { label: "リオルグ回数", value: this.reorgCount },
         { label: "期限切れ票数", value: this.expiredVoteCount },
         { label: "アドバーサリー比率", value: `${this.adversaryFraction}%` },
@@ -788,6 +771,9 @@
       const paramGroup = ui.group("パラメータ");
       paramGroup.appendChild(ui.slider("κ (κ-深さ確定)", 1, 10, 1, this.kappa, (v) => { this.kappa = v; }));
       paramGroup.appendChild(ui.slider("validator数 n", 12, 120, 12, this.n, (v) => { this.n = v; }));
+      paramGroup.appendChild(ui.slider("Δ (遅延上限・秒)",
+        P2P.decoupledModel.DELTA_BOUND_MIN, P2P.decoupledModel.DELTA_BOUND_MAX, P2P.decoupledModel.DELTA_BOUND_STEP,
+        this.deltaBound, (v) => { this.deltaBound = v; }));
       container.appendChild(paramGroup);
 
       const resetGroup = ui.group("リセット");
