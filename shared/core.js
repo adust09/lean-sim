@@ -254,6 +254,15 @@ P2P.ui = {
     });
     wrapper.appendChild(head);
     wrapper.appendChild(input);
+    /** Documented handles so scenes can adjust bounds/value without DOM reach-ins. */
+    wrapper.setMax = (newMax) => {
+      input.max = newMax;
+      if (parseFloat(input.value) > newMax) wrapper.setValue(newMax);
+    };
+    wrapper.setValue = (newValue) => {
+      input.value = newValue;
+      readout.textContent = input.value;
+    };
     return wrapper;
   },
 
